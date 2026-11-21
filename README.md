@@ -13,14 +13,17 @@ Then open http://localhost:8766. The server answers only on this PC and only to 
 ## How it works
 
 1. **Import** a meso.watch Cash Shop CSV export (Import CSV). After each import you can enter how many meso $1 and €1 buy now. This is optional, and you can change it later under History.
-2. **Add items** in one of these ways:
-   - press Add item and search by name;
-   - press **+** on a row in Market or in a crate;
-   - drag a row onto the drop area, the Portfolio tab or the portfolio table.
-3. **Edit inline**: the amount, the price you paid each (9.5M and 250K work) and the purchase date. Remove an item with the bin button; Undo brings it back.
-4. **Sort** by clicking a column title. One click sorts one way, a second click the other way, and a third click returns to your own order.
-5. **Reorder** by dragging a row by its handle, or with Alt+↑/↓. The order is saved.
-6. **By crate** groups your items by the crate they come from. Each crate gets a total row for amount, paid, worth, gain and real gain.
+2. **Add items** on the Inventory tab. The Inventory window is on top and Cash items are below it. You can add an item in several ways:
+   - drag a cash item anywhere onto the Inventory window, or onto the Inventory tab from Crates;
+   - press **+** on its row (Shift+click to set the amount, price and date first);
+   - press Add item: it jumps to the Cash items search, and Enter adds the first match.
+   Filter Cash items by crate with the crate icons next to the search box.
+3. **Edit inline**: the amount, the price you paid each (9.5M and 250K work) and the purchase date. The bin removes an item at once, with no question asked. **Undo/Redo** (the buttons, or Ctrl+Z and Ctrl+Y) steps back and forth through up to 60 changes.
+4. **Price history**: click an item's name to see its price over your imports. Each CSV you import adds a point.
+   meso.watch's terms forbid scripts, macros and extensions that collect its data or graphs, so this app doesn't scrape them. Open meso.watch yourself for an item's full sales chart.
+5. **Sort** by clicking a column title. One click sorts one way, a second click the other way, and a third click returns to your own order.
+6. **Reorder** by dragging a row by its handle, or with Alt+↑/↓. The order is saved.
+7. **By crate** groups your items by the crate they come from. Each crate gets a total row for amount, paid, worth, gain and real gain.
 
 ### Real money and inflation
 
@@ -76,5 +79,6 @@ Shared parts used:
 - the grouped table (`tree-table.mjs`);
 - the chart (`chart.mjs`);
 - drag and drop (`drag.mjs`);
+- undo and redo (`history.mjs`);
 - CSV parsing (`csv.mjs`);
 - server helpers.

@@ -21,6 +21,14 @@ export function latestPrices(snapshots) {
   return map;
 }
 
+/** One item's price over your imports, oldest first: [{ t, price, sales }] (imports without a price are skipped). */
+export function itemSeries(snapshots, name) {
+  return [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at)).flatMap((s) => {
+    const it = s.items.find((i) => i.name === name);
+    return it?.typical != null ? [{ t: s.taken_at, price: it.typical, sales: it.sales ?? null }] : [];
+  });
+}
+
 /** Price of one item at a moment: the newest import at or before `iso` that priced it. */
 export function priceAt(snapshots, name, iso) {
   let best = null;
