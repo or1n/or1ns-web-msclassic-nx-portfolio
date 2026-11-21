@@ -44,9 +44,10 @@ const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", 
 /** "Wednesday, October 21 (Start of Grand Launch) - Wednesday, November 4 7:59 AM" -> "Oct 21 – Nov 4" (full text in the tooltip) */
 const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-Za-z]+day,\s*/, "").replace(/\s*\(.*?\)/g, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M/i, "").replace(/,\s*\d{4}/, "")
   .replace(/^([A-Z][a-z]{2})[a-z]*/, "$1")).join(" – ");
-const iconImg = (item, size = 32) => (item?.icon
-  ? `<img class="item-icon" src="${esc(item.icon)}" alt="" width="${size}" height="${size}" loading="lazy">`
-  : `<span class="item-icon item-icon--none" aria-hidden="true">?</span>`);
+// Item icons at 100 %: the shared .pixel-icon box (--icon-box) fits the largest game icon, nothing is scaled.
+const iconImg = (item) => (item?.icon
+  ? `<img class="pixel-icon item-icon" src="${esc(item.icon)}" alt="" loading="lazy">`
+  : `<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
 /** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img, via maplestory.io), kept locally. */
 const SHOP = `<img class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */

@@ -83,7 +83,7 @@ tr.is-new > td { animation: row-new 1.6s var(--ease-out); }
 
 /* item name with its icon */
 .item-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: inherit; text-decoration: none; }
-.item-icon { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex: 0 0 auto; }
+/* .item-icon size comes from the shared .pixel-icon (100 %, never scaled) */
 .item-icon--none { display: inline-grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: var(--text-xs); }
 .link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .link-btn:hover { color: var(--link); text-decoration: underline; }
@@ -125,7 +125,6 @@ tr:hover .stepper__btn, .stepper:focus-within .stepper__btn { opacity: 1; }
 
 .shop-ico { width: 22px; height: 22px; color: var(--ms-gold); }
 .crate-pick__btn .shop-ico { width: 28px; height: 28px; }
-.tt-toggle .item-icon { width: 24px; height: 24px; }
 
 .empty-state { padding: var(--space-6) var(--space-5); text-align: center; border: 2px dashed var(--border); }
 .add-form { min-width: min(560px, 80vw); }
@@ -134,7 +133,7 @@ tr:hover .stepper__btn, .stepper:focus-within .stepper__btn { opacity: 1; }
 /* item price history dialog */
 .item-info { display: grid; gap: var(--space-3); min-width: 0; }
 .item-info__head { display: flex; align-items: center; gap: var(--space-3); }
-.item-info__head .item-icon { width: 48px; height: 48px; }
+.item-info__head .item-icon { --icon-box: 48px; }
 .stats--compact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .item-info__chart { min-height: 220px; }
 
@@ -172,7 +171,7 @@ body.no-money .money-only { display: none !important; }
 .add-date-pick { width: auto; }
 
 /* one line per row: every item row has the same height; extra details live in tooltips */
-.pf-table td, .data-table.mk td { height: 52px; padding-top: 0; padding-bottom: 0; white-space: nowrap; vertical-align: middle; }
+.pf-table td, .data-table.mk td { height: var(--row-icon); padding-top: 0; padding-bottom: 0; white-space: nowrap; vertical-align: middle; }
 .one-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-cell > .link-btn { flex: 1 1 auto; }
 .note-dot { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); }
