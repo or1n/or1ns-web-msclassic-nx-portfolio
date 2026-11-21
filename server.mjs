@@ -37,7 +37,7 @@ function cleanHolding(h, i) {
     name: str(h.name),
     qty: num(h.qty, { min: 0, max: 1e7 }) ?? 1,
     buy_price: num(h.buy_price),
-    bought_at: DATE.test(h.bought_at) ? h.bought_at : null,
+    bought_at: h.bought_at === "release" || DATE.test(h.bought_at) ? h.bought_at : null,
     crate: str(h.crate, 40) || null,
     note: str(h.note, 500),
     order: num(h.order, { min: 0, max: 1e7 }) ?? i,

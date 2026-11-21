@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/shared/design/tokens.css">
 <link rel="stylesheet" href="/shared/design/layout.css">
 <link rel="stylesheet" href="/shared/design/components.css">
-<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body>
 <div class="frame">
@@ -23,14 +23,14 @@
     </div>
 
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" data-view="history" type="button" role="tab" aria-selected="false" aria-label="History" title="History: your portfolio over your imports, and the money rate of each import">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18v2H3zM5 16l4-5 3 3 6-8 1.5 1.1L13 16l-3-3-3.2 4.1z"/></svg>
+      </button>
       <button class="tab is-active" data-view="inventory" type="button" role="tab" aria-selected="true" aria-label="Inventory" title="Inventory: what you own, what it is worth, and every cash item to add">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2zm0 4h6V5H9z"/></svg>
       </button>
       <button class="tab" data-view="crates" type="button" role="tab" aria-selected="false" aria-label="Crates" title="Crates: contents, official rates and what one crate is worth">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11zm0 2.2 6.5 3.3L12 10.8 5.5 7.5zM5 9.1l6 3v7.6l-6-3zm8 10.6v-7.6l6-3v7.6z"/></svg>
-      </button>
-      <button class="tab" data-view="history" type="button" role="tab" aria-selected="false" aria-label="History" title="History: your portfolio over your imports, and the money rate of each import">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18v2H3zM5 16l4-5 3 3 6-8 1.5 1.1L13 16l-3-3-3.2 4.1z"/></svg>
       </button>
     </nav>
 
@@ -58,12 +58,15 @@
       <div class="tile-surface ms-window inv" id="drop" aria-label="Inventory: drop cash items here to add them">
         <div class="tile__head ms-window__head">
           <h2 class="tile__title">Inventory</h2>
+          <div class="win-tabs" role="tablist" aria-label="Inventory view">
+            <button class="win-tab is-active" type="button" role="tab" data-group="0" aria-selected="true" title="Every item in one list">All items</button>
+            <button class="win-tab" type="button" role="tab" data-group="1" aria-selected="false" title="Your items grouped by crate, with totals per crate">By crate</button>
+          </div>
           <div class="toolbar">
             <label class="search-box">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
               <input id="pf-search" class="input" type="search" placeholder="Filter your items" aria-label="Filter your items" autocomplete="off">
             </label>
-            <button id="group-btn" class="chip chip-toggle" type="button" aria-pressed="true" title="Group your items by the crate they come from, with totals per crate">By crate</button>
             <div class="seg" role="group" aria-label="Undo and redo">
               <button id="undo-btn" class="seg__btn" type="button" aria-label="Undo" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
               <button id="redo-btn" class="seg__btn" type="button" aria-label="Redo" disabled><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -149,6 +152,6 @@
     <p class="small muted footer__note">Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Prices come from your imported CSV; money values use the rates you enter and are estimates.</p>
   </footer>
 </div>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
 import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries,
-  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries,
+  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart,
 } from "./core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,7 @@ const ITEM_TYPE = "application/x-cash-item";
 
 const state = {
   catalog: null, snapshots: [], holdings: [], settings: { currency: "USD", nx_per_usd: 1000 },
-  sort: { column: null, dir: 1 }, group: true, open: new Set(), pfFilter: "",
+  view: "inventory", sort: { column: null, dir: 1 }, group: false, open: new Set(), pfFilter: "",
   mkSort: { column: "price", dir: -1 }, mkFilter: "", mkCrate: "all", hist: "meso", crateSort: { column: "ev", dir: -1 },
 };
 
@@ -44,10 +44,12 @@ const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-
 const iconImg = (item, size = 32) => (item?.icon
   ? `<img class="item-icon" src="${esc(item.icon)}" alt="" width="${size}" height="${size}" loading="lazy">`
   : `<span class="item-icon item-icon--none" aria-hidden="true">?</span>`);
+/** Cash Shop: a shopping bag with the coin mark. */
+const SHOP = `<svg class="shop-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z" fill="currentColor" opacity=".25"/><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 const crateIcon = (c, size = 28) => (c
   ? `<span class="crate-ico" title="${esc(crateLabel(c))}">${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(crateLabel(c))}" width="${size}" height="${size}" loading="lazy">` : `<span>${esc(crateLabel(c).slice(0, 2))}</span>`}</span>`
-  : `<span class="crate-ico crate-ico--shop" title="Cash Shop (not from a crate)" aria-label="Cash Shop">NX</span>`);
+  : `<span class="crate-ico crate-ico--shop" title="Cash Shop (not from a crate)" aria-label="Cash Shop">${SHOP}</span>`);
 const TRASH = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
 
 // ---------- server ----------
@@ -114,7 +116,7 @@ const PF_COLS = [
   { key: "crate", label: "Crate", width: "64px", tip: "The crate it comes from (hover the icon for its name)." },
   { key: "qty", label: "Amount", width: "84px", cls: "num", tip: "How many you have." },
   { key: "cost", label: "Paid each", width: "130px", cls: "num", tip: "What you paid for one, in meso (edit it; 9.5M and 250K work), with the total below." },
-  { key: "bought", label: "Bought on", width: "136px", tip: "The date you bought it; it picks the money rate for what you paid." },
+  { key: "bought", label: "Bought on", width: "150px", tip: "The date you bought it; it picks the money rate for what you paid." },
   { key: "price", label: "Price now", width: "100px", cls: "num", tip: "The typical market price now, each." },
   { key: "value", label: "Worth", width: "100px", cls: "num", tip: "Price now × amount." },
   { key: "pl", label: "Gain", width: "110px", cls: "num", tip: "Worth minus what you paid, in meso and percent." },
@@ -154,9 +156,20 @@ function pfCell(c, r) {
   switch (c.key) {
     case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<div><button type="button" class="link-btn strong" data-info="${esc(r.item.name)}" title="Price history of ${esc(r.item.name)}">${esc(r.item.name)}</button>${h.note ? `<div class="small muted clamp-2" title="${esc(h.note)}">${esc(h.note)}</div>` : ""}</div></div>`;
     case "crate": return crateIcon(r.crate);
-    case "qty": return `<input class="input input--num" type="number" min="0" step="1" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">`;
-    case "cost": return `<input class="input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K."><div class="small muted">${r.cost != null && r.qty !== 1 ? `${esc(meso(r.cost))} total` : ""}</div>`;
-    case "bought": return `<input class="input" type="date" value="${esc(h.bought_at || "")}" data-edit="bought_at" data-id="${esc(h.id)}" aria-label="Bought on">`;
+    case "qty": return `<div class="stepper" data-id="${esc(h.id)}" title="Scroll over it, or use − and +">
+      <button type="button" class="stepper__btn" data-step="-1" aria-label="One less">−</button>
+      <input class="cell-input stepper__val" type="text" inputmode="numeric" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">
+      <button type="button" class="stepper__btn" data-step="1" aria-label="One more">+</button></div>`;
+    case "cost": return `<input class="cell-input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K."><div class="small muted">${r.cost != null && r.qty !== 1 ? `${esc(meso(r.cost))} total` : ""}</div>`;
+    case "bought": {
+      const rel = h.bought_at === "release";
+      const start = crateStart(r.crate);
+      return `<div class="bought">
+        <select class="cell-input" data-edit="bought_mode" data-id="${esc(h.id)}" aria-label="Bought on release or on a date">
+          <option value="release"${rel ? " selected" : ""}${start ? "" : " disabled"}>Release${start ? ` · ${esc(new Date(start + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</option>
+          <option value="date"${rel ? "" : " selected"}>Date</option></select>
+        ${rel ? "" : `<input class="cell-input" type="date" value="${esc(h.bought_at || "")}" data-edit="bought_at" data-id="${esc(h.id)}" aria-label="Bought on">`}</div>`;
+    }
     case "price": return `<span title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>${r.change_24h ? `<div class="small ${tone(r.change_24h)}">${esc(pct(r.change_24h / 100, 0))} 24h</div>` : ""}`;
     case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
     case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span><div class="small ${tone(r.pl)}">${esc(pct(r.plPct))}</div>`;
@@ -206,10 +219,11 @@ function renderPortfolio() {
 function setHolding(id, field, raw) {
   const h = state.holdings.find((x) => x.id === id);
   if (!h) return;
-  const what = { qty: "amount", buy_price: "price paid", bought_at: "date" }[field];
+  const what = { qty: "amount", buy_price: "price paid", bought_at: "date", bought_mode: "date" }[field];
   change(`${what} of ${h.name}`, () => {
     const x = state.holdings.find((y) => y.id === id);
     if (field === "qty") x.qty = Math.max(0, Math.round(Number(raw) || 0));
+    else if (field === "bought_mode") x.bought_at = raw === "release" ? "release" : today();
     else if (field === "buy_price") x.buy_price = parseMeso(raw);
     else if (field === "bought_at") x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
   });
@@ -267,9 +281,13 @@ async function addDialog(preset = "") {
 function quickAdd(name) {
   const p = latestPrices(state.snapshots).get(name);
   let id;
+  // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount
+  const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
   change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null }); });
+  const shift = anchor.getBoundingClientRect().top - before;
+  if (shift && state.view === "inventory") window.scrollBy({ top: shift, behavior: "instant" });
   toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
-  flashRow(id);
+  flashRow(id, { scroll: false });
 }
 
 function removeHolding(id) {
@@ -280,11 +298,11 @@ function removeHolding(id) {
 }
 
 /** Briefly light up the row of a holding that just arrived. */
-function flashRow(id) {
+function flashRow(id, { scroll = true } = {}) {
   const tr = $("pf-table").querySelector(`tr[data-key="${CSS.escape(id || "")}"]`);
   if (!tr) return;
   tr.classList.add("is-new");
-  tr.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (scroll) tr.scrollIntoView({ block: "nearest", behavior: "smooth" });
   setTimeout(() => tr.classList.remove("is-new"), 1600);
 }
 
@@ -342,7 +360,7 @@ function renderCrateFilter() {
   const btn = (id, inner, label) => `<button type="button" class="crate-pick__btn${state.mkCrate === id ? " is-active" : ""}" data-crate="${esc(id)}" aria-pressed="${state.mkCrate === id}" title="${esc(label)}" aria-label="${esc(label)}">${inner}</button>`;
   $("mk-crate").innerHTML = btn("all", "All", "All crates and Cash Shop items")
     + state.catalog.crates.map((c) => btn(c.id, c.icon ? `<img src="${esc(c.icon)}" alt="" width="28" height="28">` : esc(crateText(c).slice(0, 2)), crateText(c))).join("")
-    + btn("shop", "NX", "Cash Shop (not from a crate)");
+    + btn("shop", SHOP, "Cash Shop (not from a crate)");
 }
 
 /** One item's price over your imports, with a link to look it up on meso.watch yourself. */
@@ -501,6 +519,7 @@ async function importFile(file) {
 
 // ---------- wiring ----------
 function setView(view) {
+  state.view = view;
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
 }
 
@@ -539,7 +558,29 @@ function bind() {
 
   // portfolio
   $("pf-search").addEventListener("input", (e) => { state.pfFilter = e.target.value; renderPortfolio(); });
-  $("group-btn").addEventListener("click", (e) => { state.group = !state.group; e.currentTarget.setAttribute("aria-pressed", String(state.group)); renderPortfolio(); });
+  document.querySelectorAll(".win-tab[data-group]").forEach((b) => b.addEventListener("click", () => {
+    state.group = b.dataset.group === "1";
+    document.querySelectorAll(".win-tab[data-group]").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", String(x === b)); });
+    renderPortfolio();
+  }));
+  // amount: − and + buttons, and the mouse wheel over the box (saved once you stop scrolling)
+  let wheelTimer = null;
+  $("pf-table").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-step]");
+    if (!s) return;
+    const box = s.closest(".stepper"), input = box.querySelector("input");
+    setHolding(box.dataset.id, "qty", Math.max(0, (Number(input.value) || 0) + Number(s.dataset.step)));
+  });
+  $("pf-table").addEventListener("wheel", (e) => {
+    const box = e.target.closest(".stepper");
+    if (!box) return;
+    e.preventDefault();
+    const input = box.querySelector("input");
+    input.value = Math.max(0, (Number(input.value) || 0) + (e.deltaY < 0 ? 1 : -1));
+    box.classList.add("is-changing");
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => setHolding(box.dataset.id, "qty", input.value), 450);
+  }, { passive: false });
   // Add item: go to Cash items and start typing
   $("add-btn").addEventListener("click", () => {
     const s = $("mk-search");

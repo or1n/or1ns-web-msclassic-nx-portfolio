@@ -21,6 +21,20 @@ export function latestPrices(snapshots) {
   return map;
 }
 
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+/** First day of a crate's sale window ("Tuesday, October 6, 2026 (…) - …") as YYYY-MM-DD; year 2026 when the post leaves it out. */
+export function crateStart(crate) {
+  const m = String(crate?.window || "").match(/([A-Z][a-z]+)\s+(\d{1,2})(?:,\s*(\d{4}))?/);
+  const mo = m && MONTHS[m[1].slice(0, 3).toLowerCase()];
+  if (!mo) return null;
+  return `${m[3] || "2026"}-${String(mo).padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+}
+/** The date a holding was bought: its own date, or its crate's release when you chose "release". */
+export function boughtDate(h, crate) {
+  if (h.bought_at === "release") return crateStart(crate);
+  return /^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? h.bought_at : null;
+}
+
 /** One item's price over your imports, oldest first: [{ t, price, sales }] (imports without a price are skipped). */
 export function itemSeries(snapshots, name) {
   return [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at)).flatMap((s) => {
@@ -77,7 +91,8 @@ export function valueRows(holdings, catalog, snapshots, currency = "USD") {
     const cost = h.buy_price != null && h.buy_price !== "" ? Number(h.buy_price) * qty : null;
     const value = price != null ? price * qty : null;
     const pl = value != null && cost != null ? value - cost : null;
-    const buy = h.bought_at ? rateAt(snapshots, currency, h.bought_at) : null;
+    const boughtOn = boughtDate(h, crate);
+    const buy = boughtOn ? rateAt(snapshots, currency, boughtOn) : null;
     const costFx = cost != null && buy ? cost / buy.rate : null;
     const valueFx = value != null && now ? value / now.rate : null;
     return {
@@ -156,7 +171,7 @@ export function chanceAtLeast(stats, meso) {
 export function portfolioSeries(holdings, snapshots, currency = "USD") {
   const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   return list.map((s) => {
-    const held = holdings.filter((h) => !h.bought_at || `${h.bought_at}T00:00:00.000Z` <= s.taken_at || h.bought_at <= s.taken_at.slice(0, 10));
+    const held = holdings.filter((h) => !h.bought_at || h.bought_at === "release" || `${h.bought_at}T00:00:00.000Z` <= s.taken_at || h.bought_at <= s.taken_at.slice(0, 10));
     let value = 0, cost = 0, any = false;
     for (const h of held) {
       const p = priceAt(list, h.name, s.taken_at);

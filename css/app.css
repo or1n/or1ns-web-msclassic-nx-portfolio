@@ -78,7 +78,7 @@ tr.is-new > td { animation: row-new 1.6s var(--ease-out); }
 
 .crate-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; vertical-align: middle; }
 .crate-ico img { width: 100%; height: 100%; object-fit: contain; }
-.crate-ico--shop { font-size: var(--text-xs); font-weight: 700; color: var(--ms-gold); border: 1px solid var(--border); background: var(--panel-2); }
+.crate-ico--shop { color: var(--ms-gold); }
 .crate-cell { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
 
 /* item name with its icon */
@@ -98,7 +98,33 @@ tr.is-new > td { animation: row-new 1.6s var(--ease-out); }
 .data-table tr[draggable="true"]:hover > td { background: var(--panel-2); }
 tr.is-owned > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .input--num { width: 100%; text-align: right; }
-.tree-table input[type="date"] { width: 100%; }
+
+/* inputs inside the table look like the table: no box of their own, a faint underline says "you can edit this" */
+.cell-input { width: 100%; min-height: 2rem; padding: 0 var(--space-1); background: transparent; color: inherit; font: inherit; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 0; transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease); }
+.cell-input:hover { border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cell-input:focus { outline: none; border-bottom: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+select.cell-input { cursor: pointer; appearance: none; padding-right: 1rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 0.45rem center, right 0.15rem center; background-size: 0.3rem 0.3rem; background-repeat: no-repeat; }
+select.cell-input option { background: var(--panel); color: var(--fg); }
+input[type="date"].cell-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
+.bought { display: grid; gap: 2px; }
+
+/* amount: − value +, the wheel changes it while hovering */
+.stepper { display: grid; grid-template-columns: 1.6rem 1fr 1.6rem; align-items: center; }
+.stepper__val { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.stepper__btn { width: 1.6rem; height: 1.6rem; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; transition: opacity var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease), color var(--dur-hover) var(--ease); }
+tr:hover .stepper__btn, .stepper:focus-within .stepper__btn { opacity: 1; }
+.stepper__btn:hover { background: var(--accent); color: var(--accent-ink); }
+.stepper.is-changing .stepper__val { color: var(--accent); }
+@media (hover: none) { .stepper__btn { opacity: 1; } }
+
+/* window tabs inside an orange title bar */
+.win-tabs { display: flex; gap: 2px; }
+.win-tab { padding: var(--space-1) var(--space-3); border: 1px solid color-mix(in srgb, var(--ms-head-ink) 40%, transparent); background: transparent; color: var(--ms-head-ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.win-tab:hover { background: color-mix(in srgb, var(--ms-head-ink) 15%, transparent); }
+.win-tab.is-active { background: var(--panel); color: var(--fg); border-color: var(--panel); font-weight: 600; }
+
+.shop-ico { width: 22px; height: 22px; color: var(--ms-gold); }
+.crate-pick__btn .shop-ico { width: 28px; height: 28px; }
 .tt-toggle .item-icon { width: 24px; height: 24px; }
 
 .empty-state { padding: var(--space-6) var(--space-5); text-align: center; border: 2px dashed var(--border); }
