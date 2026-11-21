@@ -5,3 +5,5 @@ data/imports/
 data/logs/
 node_modules/
 
+data/profiles.json
+data/profiles/

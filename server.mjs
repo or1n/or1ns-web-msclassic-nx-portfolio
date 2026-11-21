@@ -44,6 +44,40 @@ function cleanHolding(h, i) {
   };
 }
 
+// ---------- profiles: one portfolio per in-game name, each with an optional picture ----------
+const PROFILES = join(DATA, "profiles.json");
+const PDIR = join(DATA, "profiles");
+const AVATAR_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+const slugId = (name) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
+const cleanName = (v) => str(v, 24).replace(/[\u0000-\u001f<>]/g, "").trim();
+const portfolioFile = (id) => join(PDIR, id, "portfolio.json");
+
+async function readProfiles() {
+  let db = await readJsonFile(PROFILES, null);
+  if (!db) {
+    // first start with profiles: the portfolio you already had becomes the first profile
+    const old = await readJsonFile(FILES.portfolio, null);
+    db = { active: null, profiles: [] };
+    if (old?.holdings?.length) {
+      const p = { id: "skid", name: "Skid", real_name: "Orin", discord: "orin.abc", avatar: null, created: new Date().toISOString(), prefs: {} };
+      db.profiles.push(p);
+      db.active = p.id;
+      await mkdir(join(PDIR, p.id), { recursive: true });
+      await writeAtomic(portfolioFile(p.id), JSON.stringify(old, null, 2) + "\n");
+    }
+    await writeAtomic(PROFILES, JSON.stringify(db, null, 2) + "\n");
+  }
+  db.profiles ||= [];
+  return db;
+}
+const saveProfiles = (db) => writeAtomic(PROFILES, JSON.stringify(db, null, 2) + "\n");
+const cleanPrefs = (p = {}) => ({
+  show_money: p.show_money !== false,
+  view: ["list", "crate", "grid"].includes(p.view) ? p.view : "list",
+  grid_sort: str(p.grid_sort, 20) || "value",
+  add_date: p.add_date === "release" ? "release" : "today",
+});
+
 async function readHistory() {
   const db = await readJsonFile(FILES.history, { snapshots: [] });
   return { snapshots: Array.isArray(db.snapshots) ? db.snapshots : [] };
@@ -52,10 +86,78 @@ async function readHistory() {
 async function api(req, res, url) {
   const { pathname: p } = url;
   if (req.method === "GET" && p === "/api/state") {
+    const db = await readProfiles();
+    const want = url.searchParams.get("profile");
+    const prof = db.profiles.find((x) => x.id === want) || db.profiles.find((x) => x.id === db.active) || null;
     const [history, portfolio, settings] = await Promise.all([
-      readHistory(), readJsonFile(FILES.portfolio, { holdings: [] }), readJsonFile(FILES.settings, {}),
+      readHistory(), prof ? readJsonFile(portfolioFile(prof.id), { holdings: [] }) : { holdings: [] }, readJsonFile(FILES.settings, {}),
     ]);
-    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], settings });
+    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], settings, profiles: db.profiles, profile: prof?.id || null });
+  }
+  if (req.method === "POST" && p === "/api/profiles") {
+    const body = await readJson(req);
+    const db = await readProfiles();
+    const find = (id) => db.profiles.find((x) => x.id === id);
+    if (body.action === "create" || body.action === "rename") {
+      const name = cleanName(body.name);
+      if (!name) return send(res, 400, { error: "Enter an in-game name" });
+      if (db.profiles.some((x) => x.name.toLowerCase() === name.toLowerCase() && x.id !== body.id)) return send(res, 409, { error: `${name} already has a profile` });
+      // optional: your real name and Discord tag, shown with your character
+      const extra = { real_name: cleanName(body.real_name), discord: str(body.discord, 40).replace(/[^\w.#-]/g, "") };
+      if (body.action === "rename") { const x = find(body.id); if (!x) return send(res, 404, { error: "No such profile" }); Object.assign(x, { name }, extra); }
+      else {
+        let id = slugId(name) || "player", n = 2;
+        while (find(id)) id = `${slugId(name) || "player"}-${n++}`;
+        db.profiles.push({ id, name, ...extra, avatar: null, created: new Date().toISOString(), prefs: cleanPrefs() });
+        await mkdir(join(PDIR, id), { recursive: true });
+        await writeAtomic(portfolioFile(id), JSON.stringify({ holdings: [] }, null, 2) + "\n");
+        db.active = id;
+      }
+    } else if (body.action === "select") {
+      if (!find(body.id)) return send(res, 404, { error: "No such profile" });
+      db.active = body.id;
+    } else if (body.action === "prefs") {
+      const x = find(body.id);
+      if (!x) return send(res, 404, { error: "No such profile" });
+      x.prefs = cleanPrefs({ ...x.prefs, ...body.prefs });
+    } else if (body.action === "delete") {
+      // the profile leaves the list; its folder is kept on disk (renamed), so nothing is lost by a mistake
+      const x = find(body.id);
+      if (!x) return send(res, 404, { error: "No such profile" });
+      db.profiles = db.profiles.filter((y) => y !== x);
+      if (db.active === x.id) db.active = db.profiles[0]?.id || null;
+      const { rename } = await import("node:fs/promises");
+      await rename(join(PDIR, x.id), join(PDIR, `_removed-${x.id}-${Date.now()}`)).catch(() => {});
+    } else return send(res, 400, { error: "Unknown action" });
+    await saveProfiles(db);
+    return send(res, 200, { ok: true, profiles: db.profiles, active: db.active });
+  }
+  if (req.method === "POST" && p === "/api/avatar") {
+    const body = await readJson(req);
+    const db = await readProfiles();
+    const x = db.profiles.find((y) => y.id === body.id);
+    if (!x) return send(res, 404, { error: "No such profile" });
+    const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(String(body.dataUrl || ""));
+    if (!m) return send(res, 400, { error: "Use a PNG, JPG, WebP or GIF picture" });
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > 1_500_000) return send(res, 413, { error: "Picture is too big (max 1.5 MB)" });
+    const file = `avatar.${AVATAR_TYPES[m[1]]}`;
+    await mkdir(join(PDIR, x.id), { recursive: true });
+    await writeFile(join(PDIR, x.id, file), buf);
+    x.avatar = `${file}?v=${Date.now().toString(36)}`;
+    await saveProfiles(db);
+    return send(res, 200, { ok: true, avatar: x.avatar });
+  }
+  if (req.method === "GET" && p.startsWith("/api/avatar/")) {
+    const [id, file] = p.slice("/api/avatar/".length).split("/");
+    if (!/^[a-z0-9-]+$/.test(id) || !/^avatar\.(png|jpg|webp|gif)$/.test(file || "")) return send(res, 404, { error: "Not found" });
+    return await serveFile(res, join(PDIR, id), file);
+  }
+  if (req.method === "GET" && p === "/api/ranking") {
+    // every profile's holdings, for the ranking (all local)
+    const db = await readProfiles();
+    const players = await Promise.all(db.profiles.map(async (x) => ({ id: x.id, name: x.name, real_name: x.real_name, discord: x.discord, avatar: x.avatar, holdings: (await readJsonFile(portfolioFile(x.id), { holdings: [] })).holdings || [] })));
+    return send(res, 200, { players });
   }
   if (req.method === "POST" && p === "/api/import") {
     const body = await readJson(req);
@@ -92,8 +194,10 @@ async function api(req, res, url) {
   if (req.method === "POST" && p === "/api/portfolio") {
     const body = await readJson(req);
     if (!Array.isArray(body.holdings)) return send(res, 400, { error: "Bad portfolio" });
+    const db = await readProfiles();
+    if (!db.profiles.some((x) => x.id === body.profile)) return send(res, 400, { error: "Pick or create a profile first" });
     const holdings = body.holdings.slice(0, 5000).map(cleanHolding).filter((h) => h.name);
-    await writeAtomic(FILES.portfolio, JSON.stringify({ holdings }, null, 2) + "\n");
+    await writeAtomic(portfolioFile(body.profile), JSON.stringify({ holdings }, null, 2) + "\n");
     return send(res, 200, { ok: true, count: holdings.length });
   }
   if (req.method === "POST" && p === "/api/settings") {
@@ -122,7 +226,7 @@ const server = createServer(async (req, res) => {
     }
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     if (!rel || rel.endsWith("/")) rel += "index.html";
-    if (/^data\/(history|portfolio|settings)\.json$|^data\/(imports|logs|raw)\//.test(rel)) return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
+    if (/^data\/(history|portfolio|settings|profiles)\.json$|^data\/(imports|logs|raw|profiles)\//.test(rel)) return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
     return await serveFile(res, ROOT, rel);
   } catch (err) {
     if (err.code === "ENOENT") return send(res, 404, "Not found", "text/plain; charset=utf-8");

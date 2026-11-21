@@ -79,4 +79,29 @@ const series = portfolioSeries(holdings, snaps, "USD");
 assert.equal(series.length, 2);
 assert.equal(series[1].value, 24_155_000);
 
+// stacking: same item, price, date and crate add up; another price stays apart
+const { mergeStacks, performance, crateStart, boughtDate } = await import("../js/core.js");
+const stacked = mergeStacks([
+  { id: "a", name: "X", qty: 1, buy_price: 100, bought_at: "2026-11-01", crate: null, order: 0 },
+  { id: "b", name: "X", qty: 2, buy_price: 100, bought_at: "2026-11-01", crate: null, order: 1 },
+  { id: "c", name: "X", qty: 1, buy_price: 120, bought_at: "2026-11-01", crate: null, order: 2 },
+]);
+assert.equal(stacked.length, 2);
+assert.equal(stacked[0].id, "a");
+assert.equal(stacked[0].qty, 3);
+
+// release dates
+assert.equal(crateStart({ window: "Wednesday, November 18 (End of Maintenance) - Wednesday, December 2 7:59 AM" }), "2026-11-18");
+assert.equal(boughtDate({ bought_at: "release" }, { window: "Tuesday, October 6, 2026 (End) - x" }), "2026-10-06");
+
+// performance: total vs paid, and a period against an older import
+const ps = [
+  { taken_at: "2026-11-01T00:00:00.000Z", rates: {}, items: [{ name: "X", typical: 100 }] },
+  { taken_at: "2026-11-09T00:00:00.000Z", rates: {}, items: [{ name: "X", typical: 150 }] },
+];
+const hx = [{ name: "X", qty: 2, buy_price: 50 }];
+assert.deepEqual(performance(hx, ps, "total"), { value: 300, change: 200, pct: 2 });
+assert.deepEqual(performance(hx, ps, "week"), { value: 300, change: 100, pct: 0.5 });
+assert.equal(performance(hx, ps, "day").change, 100);
+
 console.log("tests passed");

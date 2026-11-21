@@ -201,6 +201,68 @@ export function sortHoldingRows(rows, key = "order", dir = 1) {
   });
 }
 
+/**
+ * Stack holdings of the same item bought for the same price on the same date (and from the same crate) into one
+ * line with the amounts added up. Lines with another price or date stay apart. Keeps the first line's id, note and place.
+ */
+export function mergeStacks(holdings) {
+  const key = (h) => [h.name, h.buy_price ?? "", h.bought_at ?? "", h.crate ?? ""].join("\u0001");
+  const seen = new Map();
+  const out = [];
+  for (const h of [...holdings].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
+    const k = key(h);
+    const first = seen.get(k);
+    if (first) {
+      first.qty = (Number(first.qty) || 0) + (Number(h.qty) || 0);
+      if (h.note && !first.note) first.note = h.note;
+    } else {
+      const copy = { ...h };
+      seen.set(k, copy);
+      out.push(copy);
+    }
+  }
+  return out;
+}
+
+/**
+ * How one portfolio did: its worth now and its change.
+ *   period "total": against what was paid (gain in meso and %).
+ *   "day" | "week" | "month": the market change of what you hold, from the import nearest that long ago to now.
+ * -> { value, change, pct } (null parts when unknown)
+ */
+export const PERIOD_DAYS = { day: 1, week: 7, month: 30 };
+export function performance(holdings, snapshots, period = "total") {
+  const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  if (!list.length) return { value: null, change: null, pct: null };
+  const lastAt = list[list.length - 1].taken_at;
+  let value = 0, base = 0, any = false, anyBase = false, matched = 0, matchedPaid = 0;
+  if (period === "total") {
+    for (const h of holdings) {
+      const p = priceAt(list, h.name, lastAt);
+      if (p == null) continue;
+      any = true;
+      value += p * (Number(h.qty) || 0);
+      if (h.buy_price != null) { anyBase = true; base += Number(h.buy_price) * (Number(h.qty) || 0); matchedPaid += p * (Number(h.qty) || 0); }
+    }
+  } else {
+    const then = new Date(Date.parse(lastAt) - PERIOD_DAYS[period] * 864e5).toISOString();
+    // the import at or before that moment; without one there is nothing to compare with
+    const at = [...list].reverse().find((s) => s.taken_at <= then)?.taken_at;
+    for (const h of holdings) {
+      const p = priceAt(list, h.name, lastAt);
+      if (p == null) continue;
+      any = true;
+      value += p * (Number(h.qty) || 0);
+      const q = at ? priceAt(list, h.name, at) : null;
+      if (q != null) { anyBase = true; base += q * (Number(h.qty) || 0); matched += p * (Number(h.qty) || 0); }
+    }
+  }
+  if (!any) return { value: null, change: null, pct: null };
+  // compare like with like: only items that had a price at both ends (total: only lines with a price paid)
+  const change = anyBase ? (period === "total" ? matchedPaid : matched) - base : null;
+  return { value, change, pct: anyBase && base ? change / base : null };
+}
+
 /** Move one holding to another place in your own order; returns the new order (ids). */
 export function moveHolding(ids, id, beforeId) {
   const out = ids.filter((x) => x !== id);

@@ -11,7 +11,7 @@ import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
 import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries,
-  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart,
+  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, mergeStacks, performance,
 } from "./core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -20,6 +20,7 @@ const ITEM_TYPE = "application/x-cash-item";
 
 const state = {
   catalog: null, snapshots: [], holdings: [], settings: { currency: "USD", nx_per_usd: 1000 },
+  profile: null, profiles: [], rankPeriod: "total",
   view: "inventory", sort: { column: null, dir: 1 }, group: false, open: new Set(), pfFilter: "",
   mkSort: { column: "price", dir: -1 }, mkFilter: "", mkCrate: "all", hist: "meso", crateSort: { column: "ev", dir: -1 },
 };
@@ -59,7 +60,24 @@ async function api(path, body) {
   if (!r.ok) throw new Error(data.error || `Server answered ${r.status}`);
   return data;
 }
-const savePortfolio = () => api("/api/portfolio", { holdings: state.holdings });
+const savePortfolio = () => (state.profile ? api("/api/portfolio", { profile: state.profile, holdings: state.holdings }) : Promise.resolve());
+const me = () => state.profiles.find((p) => p.id === state.profile) || null;
+const prefs = () => ({ show_money: true, view: "list", grid_sort: "value", add_date: "today", ...(me()?.prefs || {}) });
+function setPref(patch) {
+  const p = me();
+  if (!p) return;
+  p.prefs = { ...prefs(), ...patch };
+  api("/api/profiles", { action: "prefs", id: p.id, prefs: patch }).catch(() => {});
+}
+const showMoney = () => prefs().show_money;
+const avatarUrl = (p) => (p?.avatar ? `/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
+const avatarHtml = (p, size = 28) => {
+  const u = avatarUrl(p);
+  return u ? `<img class="avatar__img" src="${esc(u)}" alt="" width="${size}" height="${size}">` : `<span class="avatar__letter">${esc((p?.name || "?").slice(0, 1).toUpperCase())}</span>`;
+};
+/** A money rate is entered and shown per 1,000 meso (e.g. €0.0266); it is kept as meso per 1 unit. */
+const per1k = (mesoPerUnit) => (mesoPerUnit ? 1000 / mesoPerUnit : null);
+const fmtPer1k = (mesoPerUnit, c = cur()) => (mesoPerUnit ? `${CURRENCIES[c]}${per1k(mesoPerUnit).toPrecision(4)} per 1K meso` : "—");
 const saveQuiet = () => savePortfolio().catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
 
 // every change to your inventory can be undone and redone, several steps back and forth
@@ -72,16 +90,25 @@ const history = createHistory({
 function change(label, fn) {
   history.record(label);
   fn();
+  // the same item, bought for the same price on the same date, is kept as one stack
+  state.holdings = mergeStacks(state.holdings);
   saveQuiet();
   renderAll();
 }
 const saveSettings = () => api("/api/settings", state.settings);
 
-async function load() {
-  const [catalog, s] = await Promise.all([fetch("data/catalog.json").then((r) => r.json()), api("/api/state")]);
+async function load(profileId = null) {
+  const [catalog, s] = await Promise.all([
+    state.catalog || fetch("data/catalog.json").then((r) => r.json()),
+    api(`/api/state${profileId ? `?profile=${encodeURIComponent(profileId)}` : ""}`),
+  ]);
   state.catalog = catalog;
   state.snapshots = s.snapshots;
-  state.holdings = s.holdings.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  state.profiles = s.profiles || [];
+  state.profile = s.profile;
+  state.holdings = mergeStacks(s.holdings);
+  // lines saved before stacking existed are combined once (amounts added up, nothing lost)
+  if (state.holdings.length !== s.holdings.length) saveQuiet();
   Object.assign(state.settings, s.settings || {});
   state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
 }
@@ -105,9 +132,15 @@ function renderInfo() {
     : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
   const r = newestRate(state.snapshots, cur());
   $("rate-text").textContent = r
-    ? `${CURRENCIES[cur()]}1 = ${meso(r.rate)} meso (set ${when(r.taken_at)})`
+    ? `${fmtPer1k(r.rate)} (set ${when(r.taken_at)})`
     : `No ${cur()} rate yet: set one to see real money.`;
   $("rate-btn").hidden = !last;
+  // real money on or off: the numbers stay, only hidden
+  document.body.classList.toggle("no-money", !showMoney());
+  $("money-btn").setAttribute("aria-pressed", String(showMoney()));
+  const p = me();
+  $("profile-name").textContent = p ? p.name : "Make a profile";
+  $("profile-avatar").innerHTML = p ? avatarHtml(p, 28) : "+";
 }
 
 // ---------- portfolio ----------
@@ -119,9 +152,10 @@ const PF_COLS = [
   { key: "bought", label: "Bought on", width: "150px", tip: "The date you bought it; it picks the money rate for what you paid." },
   { key: "price", label: "Price now", width: "100px", cls: "num", tip: "The typical market price now, each." },
   { key: "value", label: "Worth", width: "100px", cls: "num", tip: "Price now × amount." },
-  { key: "pl", label: "Gain", width: "110px", cls: "num", tip: "Worth minus what you paid, in meso and percent." },
-  { key: "valueFx", label: "Worth $", width: "96px", cls: "num", tip: "Worth in real money at the newest rate." },
-  { key: "plFx", label: "Real gain", width: "116px", cls: "num", tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
+  { key: "pl", label: "Gain", width: "104px", cls: "num", tip: "Worth minus what you paid, in meso." },
+  { key: "plPct", label: "Gain %", width: "84px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
+  { key: "valueFx", label: "Worth $", width: "96px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
+  { key: "plFx", label: "Gain $", width: "110px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
   { key: "actions", label: "", width: "48px", cls: "c-act", tip: "" },
 ];
 
@@ -143,11 +177,13 @@ function renderSummary() {
     stat("Worth now", esc(meso(t.value)), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
     stat("Paid", esc(meso(t.cost)), "what you entered", "", full(t.cost)),
     stat("Gain in meso", esc(signed(t.pl, meso)), esc(pct(t.plPct)), tone(t.pl), full(t.pl)),
-    stat(`Worth in ${cur()}`, esc(money(t.valueFx)), r ? `at ${CURRENCIES[cur()]}1 = ${esc(meso(r.rate))} meso` : "set a money rate"),
-    stat("Real gain", esc(money(t.plFx)), t.costFx ? esc(pct(t.plFx / t.costFx)) : "needs a rate at buy time", tone(t.plFx),
+    ...(showMoney() ? [
+    stat(`Worth in ${cur()}`, esc(money(t.valueFx)), r ? esc(fmtPer1k(r.rate)) : "set a money rate"),
+    stat(`Gain in ${cur()}`, esc(money(t.plFx)), t.costFx ? esc(pct(t.plFx / t.costFx)) : "needs a rate at buy time", tone(t.plFx),
       "Real money now minus what you paid in real money then."),
     stat("Meso vs money", infl == null ? "—" : esc(pct(infl)), oldest ? `since ${esc(oldest.buyRate.taken_at.slice(0, 10))}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
       infl > 0 ? "is-down" : infl < 0 ? "is-up" : "", "How many more meso one unit of money buys now than at your oldest purchase."),
+    ] : []),
   ].join("");
 }
 
@@ -172,7 +208,8 @@ function pfCell(c, r) {
     }
     case "price": return `<span title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>${r.change_24h ? `<div class="small ${tone(r.change_24h)}">${esc(pct(r.change_24h / 100, 0))} 24h</div>` : ""}`;
     case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
-    case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span><div class="small ${tone(r.pl)}">${esc(pct(r.plPct))}</div>`;
+    case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
+    case "plPct": return r.plPct == null ? "—" : `<span class="pct-pill ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
     case "valueFx": return esc(money(r.valueFx));
     case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}">${esc(money(r.plFx))}</span>${r.inflation ? `<div class="small muted" title="Meso per ${cur()} changed this much since you bought">meso ${esc(pct(r.inflation, 0))}</div>` : ""}`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
@@ -188,7 +225,8 @@ function groupCell(c, node, { open }) {
     case "qty": return `<span class="strong">${t.qty}</span>`;
     case "cost": return esc(meso(t.cost));
     case "value": return `<span class="strong" title="${esc(full(t.value))}">${esc(meso(t.value))}</span>`;
-    case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span><div class="small ${tone(t.pl)}">${esc(pct(t.plPct))}</div>`;
+    case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span>`;
+    case "plPct": return t.plPct == null ? "—" : `<span class="pct-pill ${tone(t.plPct)}">${esc(pct(t.plPct))}</span>`;
     case "valueFx": return esc(money(t.valueFx));
     case "plFx": return t.plFx == null ? "—" : `<span class="${tone(t.plFx)}">${esc(money(t.plFx))}</span>`;
     default: return "";
@@ -204,7 +242,13 @@ function renderPortfolio() {
     return;
   }
   if (!rows.length) { host.innerHTML = `<p class="empty">Nothing matches “${esc(state.pfFilter)}”.</p>`; return; }
-  const cols = PF_COLS.map((c) => (c.key === "valueFx" ? { ...c, label: `Worth ${CURRENCIES[cur()]}` } : c));
+  const mode = prefs().view;
+  state.group = mode === "crate";
+  document.querySelectorAll(".win-tab[data-mode]").forEach((x) => { const on = x.dataset.mode === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", String(on)); });
+  $("grid-sort").hidden = mode !== "grid";
+  $("grid-sort").value = prefs().grid_sort;
+  if (mode === "grid") { renderGrid(host, rows); return; }
+  const cols = PF_COLS.filter((c) => showMoney() || !c.money).map((c) => (c.key === "valueFx" ? { ...c, label: `Worth ${CURRENCIES[cur()]}` } : c.key === "plFx" ? { ...c, label: `Gain ${CURRENCIES[cur()]}` } : c));
   const leaf = (r) => ({ kind: "item", id: r.h.id, item: { ...r, key: r.h.id } });
   const tree = state.group
     ? byCrate(rows).map((g) => ({ kind: "group", id: g.key, name: crateText(g.crate), crate: g.crate, totals: g.totals, children: g.rows.map(leaf) }))
@@ -214,6 +258,33 @@ function renderPortfolio() {
   // only your own order can be dragged (a sorted list has no place to drop into)
   host.querySelectorAll("tr.tt-row--item").forEach((tr) => { tr.draggable = !state.sort.column; tr.tabIndex = 0; });
   $("pf-hint").hidden = false;
+}
+
+/**
+ * The in-game look: a framed window with a CASH tab, square slots holding the item icon with its amount at the
+ * bottom right (like the MapleStory inventory), and your meso worth at the bottom. Hover for details, click for history.
+ */
+function renderGrid(host, rows) {
+  const key = prefs().grid_sort;
+  const dir = key === "name" || key === "crate" || key === "order" ? 1 : -1;
+  const sorted = sortHoldingRows(rows, key, dir);
+  const t = totals(rows);
+  const slots = sorted.map((r) => {
+    const tip = [r.item.name, `×${r.qty}`, `Worth ${meso(r.value)}`, r.pl != null ? `Gain ${signed(r.pl, meso)} (${pct(r.plPct)})` : "", crateText(r.crate)].filter(Boolean).join(" · ");
+    return `<button type="button" class="inv-slot ${tone(r.pl)}" data-info="${esc(r.item.name)}" title="${esc(tip)}" aria-label="${esc(tip)}">
+      ${r.item.icon ? `<img src="${esc(r.item.icon)}" alt="" width="32" height="32" loading="lazy">` : `<span class="muted">?</span>`}
+      ${r.qty > 1 ? `<span class="inv-slot__qty">${r.qty}</span>` : ""}
+      ${key === "plPct" && r.plPct != null ? `<span class="inv-slot__tag ${tone(r.plPct)}">${esc(pct(r.plPct, 0))}</span>` : key === "pl" && r.pl != null ? `<span class="inv-slot__tag ${tone(r.pl)}">${esc(signed(r.pl, meso))}</span>` : key === "value" && r.value != null ? `<span class="inv-slot__tag">${esc(meso(r.value))}</span>` : ""}
+    </button>`;
+  });
+  // a few empty slots after your items, like the game's bag
+  const empty = Math.max(8, (8 - (slots.length % 8)) % 8 + 8);
+  host.innerHTML = `<div class="ms-inv">
+    <div class="ms-inv__tabs" aria-hidden="true"><span>EQUIP</span><span>USE</span><span>SETUP</span><span>ETC</span><span class="is-active">CASH</span></div>
+    <div class="ms-inv__grid">${slots.join("")}${'<span class="inv-slot inv-slot--empty"></span>'.repeat(empty)}</div>
+    <div class="ms-inv__foot"><span class="ms-inv__coin" aria-hidden="true"></span><span title="${esc(full(t.value))}">${esc(t.value == null ? "—" : Math.round(t.value).toLocaleString("en-US"))}</span>
+      <span class="small ${tone(t.pl)}">${t.pl == null ? "" : `${esc(signed(t.pl, meso))} · ${esc(pct(t.plPct))}`}</span></div>
+  </div>`;
 }
 
 function setHolding(id, field, raw) {
@@ -283,7 +354,10 @@ function quickAdd(name) {
   let id;
   // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount
   const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
-  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null }); });
+  const release = prefs().add_date === "release" && crateStart(cratesOf(state.catalog, name)[0]);
+  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: release ? "release" : today() }); });
+  // stacking may have merged it into an existing line: light that one up
+  id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === (release ? "release" : today()))?.id;
   const shift = anchor.getBoundingClientRect().top - before;
   if (shift && state.view === "inventory") window.scrollBy({ top: shift, behavior: "instant" });
   toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
@@ -310,12 +384,12 @@ function flashRow(id, { scroll = true } = {}) {
 const MK_COLS = [
   { key: "add", label: "", width: "48px", sort: false },
   { key: "name", label: "Item", width: "300px", tip: "Item name. Click it for its price history." },
+  { key: "owned", label: "You own", width: "84px", cls: "num", tip: "How many you have in your inventory, to check you added the right amount." },
   { key: "crate", label: "Crate", width: "130px", tip: "The crate it comes from (hover the icon), with its drop rate." },
   { key: "price", label: "Price", width: "110px", cls: "num", tip: "Typical market price." },
   { key: "change", label: "24h", width: "80px", cls: "num", tip: "Price change in the last 24 hours." },
   { key: "trend", label: "7 days", width: "90px", cls: "num", tip: "Price trend over 7 days." },
   { key: "sales", label: "Sales", width: "80px", cls: "num", tip: "Sales meso.watch counted: a low count means a less reliable price." },
-  { key: "owned", label: "You own", width: "90px", cls: "num", tip: "How many you have." },
 ];
 
 function marketRows() {
@@ -344,12 +418,12 @@ function renderMarket() {
   const body = rows.map((r) => `<tr data-item="${esc(r.i.name)}" draggable="true" class="${r.owned ? "is-owned" : ""}" title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(r.i.name)}" aria-label="Add ${esc(r.i.name)}" title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
       <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong" data-info="${esc(r.i.name)}" title="Price history of ${esc(r.i.name)}">${esc(r.i.name)}</button></div></td>
+      <td class="num">${r.owned ? `<span class="own-badge" title="You own ${r.owned}">×${r.owned}</span>` : `<span class="muted">—</span>`}</td>
       <td class="small"><div class="crate-cell">${r.crates.length ? r.crates.map((c) => crateIcon(c, 24)).join("") + (r.rate != null ? ` <span class="muted">${r.rate}%</span>` : "") : `${crateIcon(null)}${r.i.nx_price ? ` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? ` <span class="muted">off sale</span>` : ""}`}</div></td>
       <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
       <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
       <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
-      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
-      <td class="num">${r.owned || ""}</td></tr>`).join("");
+      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td></tr>`).join("");
   $("mk-table").innerHTML = rows.length
     ? `<div class="data-table mk"><table class="sort-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
     : `<p class="empty">No items match.</p>`;
@@ -463,33 +537,132 @@ function renderHistory() {
     ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: pts.map((p) => ({ t: p.t, y: p.cost })) }]),
   ], { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, empty: moneyMode ? "Set a money rate on your imports to see this." : "Add items and import a CSV to start a history." });
   $("imports").innerHTML = state.snapshots.length
-    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$1 =</th><th class="num">€1 =</th><th></th></tr></thead><tbody>
+    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
       ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>
-        <td class="num">${s.rates?.USD ? `${esc(meso(s.rates.USD))} meso` : "—"}</td><td class="num">${s.rates?.EUR ? `${esc(meso(s.rates.EUR))} meso` : "—"}</td>
+        <td class="num">${s.rates?.USD ? `$${esc(per1k(s.rates.USD).toPrecision(4))}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${esc(per1k(s.rates.EUR).toPrecision(4))}` : "—"}</td>
         <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate="${esc(s.taken_at)}" title="Set this import's money rates">Rates</button>
         <button class="btn btn--ghost btn--sm" type="button" data-del-import="${esc(s.taken_at)}" title="Delete this import (asks first)">Delete</button></td></tr>`).join("")}
       </tbody></table></div>`
     : `<p class="empty">No imports yet.</p>`;
 }
 
+// ---------- profiles ----------
+function fileToDataUrl(file) {
+  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
+}
+
+/** Switch, add or edit a profile: in-game name, optional real name and Discord, and a picture. */
+async function profileDialog({ create = !state.profile } = {}) {
+  const p = create ? null : me();
+  const others = state.profiles.filter((x) => x.id !== p?.id);
+  const done = ask({
+    title: create ? "Make your profile" : "Your profile",
+    ok: create ? "Create" : "Save",
+    cancel: create && !state.profiles.length ? "Later" : "Close",
+    html: `<div class="stack profile-form">
+      ${others.length ? `<div><p class="small muted">Switch to</p><div class="profile-list">${others.map((x) => `<button type="button" class="profile-chip" data-switch="${esc(x.id)}"><span class="avatar">${avatarHtml(x, 32)}</span>${esc(x.name)}</button>`).join("")}
+        ${create ? "" : `<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}</div></div>`
+        : create ? "" : `<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}
+      <div class="profile-edit">
+        <label class="avatar avatar--big" title="Upload a picture of your character">${p ? avatarHtml(p, 96) : "<span class='avatar__letter'>+</span>"}
+          <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
+        <div class="stack">
+          <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value="${esc(p?.name || "")}" maxlength="24" placeholder="e.g. Skid" required></label>
+          <div class="add-form__row">
+            <label class="field"><span class="field__label">Real name <span class="muted">(optional)</span></span><input class="input" name="real_name" value="${esc(p?.real_name || "")}" maxlength="24"></label>
+            <label class="field"><span class="field__label">Discord <span class="muted">(optional)</span></span><input class="input" name="discord" value="${esc(p?.discord || "")}" maxlength="40" placeholder="name.abc"></label>
+          </div>
+        </div>
+      </div>
+      <p class="small muted">Picture: make and export your character on <a href="https://henesys.store/" target="_blank" rel="noopener">henesys.store</a>, then click the circle to upload the PNG (or any avatar, up to 1.5 MB). Each profile keeps its own inventory and settings.</p>
+      ${p ? `<button type="button" class="btn btn--ghost btn--sm profile-del" data-delete>Remove this profile</button>` : ""}
+    </div>`,
+  });
+  const d = document.querySelector("dialog.ask");
+  let picked = null;
+  const ac = new AbortController(); // the dialog element is reused: drop these listeners when it closes
+  done.finally(() => ac.abort());
+  d.querySelector("[name=avatar]").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 1.5e6) { toast("Pick a picture under 1.5 MB.", { tone: "warn" }); return; }
+    picked = await fileToDataUrl(f);
+    e.target.closest("label").innerHTML = `<img class="avatar__img" src="${picked}" alt="" width="96" height="96">` + e.target.outerHTML;
+  });
+  d.addEventListener("click", async (e) => {
+    const sw = e.target.closest("[data-switch]");
+    if (sw) { d.close(); await switchProfile(sw.dataset.switch); return; }
+    if (e.target.closest("[data-new]")) { d.close(); setTimeout(() => profileDialog({ create: true }), 50); return; }
+    if (e.target.closest("[data-delete]")) {
+      d.close();
+      setTimeout(async () => {
+        if (!(await ask({ title: `Remove ${p.name}?`, text: "The profile leaves the list. Its files stay in data/profiles/ (renamed), so it can be brought back by hand.", ok: "Remove", tone: "danger" }))) return;
+        const r = await api("/api/profiles", { action: "delete", id: p.id });
+        await switchProfile(r.active);
+      }, 50);
+    }
+  }, { signal: ac.signal });
+  if (!(await done)) return;
+  const v = (n) => d.querySelector(`[name=${n}]`)?.value.trim() || "";
+  if (!v("name")) { toast("Enter your in-game name.", { tone: "warn" }); return; }
+  try {
+    const r = await api("/api/profiles", { action: create ? "create" : "rename", id: p?.id, name: v("name"), real_name: v("real_name"), discord: v("discord") });
+    const id = create ? r.active : p.id;
+    if (picked) await api("/api/avatar", { id, dataUrl: picked });
+    await switchProfile(id);
+    toast(create ? `Welcome, ${v("name")}.` : "Profile saved.", { tone: "good" });
+  } catch (e) { toast(e.message, { tone: "bad" }); }
+}
+
+async function switchProfile(id) {
+  if (id) await api("/api/profiles", { action: "select", id });
+  await load(id);
+  history.reset(); // undo steps belong to the profile you were on
+  renderAll();
+}
+
+// ---------- ranking ----------
+async function renderRanking() {
+  const host = $("ranking");
+  let players;
+  try { players = (await api("/api/ranking")).players; } catch (e) { host.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+  const per = state.rankPeriod;
+  const rows = players.map((pl) => ({ pl, perf: performance(pl.holdings, state.snapshots, per), items: pl.holdings.reduce((s, h) => s + (Number(h.qty) || 0), 0) }));
+  const board = (title, tip, get, fmt) => {
+    const list = rows.filter((r) => get(r) != null).sort((a, b) => get(b) - get(a));
+    return `<div class="rank-board"><h3 class="rank-board__title" title="${esc(tip)}">${esc(title)}</h3>
+      ${list.length ? `<ol class="rank-list">${list.map((r, i) => `<li class="${r.pl.id === state.profile ? "is-me" : ""}">
+        <span class="rank-pos rank-pos--${i + 1}">${i + 1}</span><span class="avatar">${avatarHtml(r.pl, 36)}</span>
+        <span class="rank-who"><span class="strong">${esc(r.pl.name)}</span>${r.pl.discord ? `<span class="small muted">@${esc(r.pl.discord)}</span>` : ""}</span>
+        <span class="rank-val">${fmt(r)}</span></li>`).join("")}</ol>` : `<p class="small muted">No data for this period yet.${per !== "total" ? " It needs an import from that long ago." : ""}</p>`}</div>`;
+  };
+  host.innerHTML = [
+    board("Most % gain", "Change as a share of the starting worth (Total: of what was paid)", (r) => r.perf.pct, (r) => `<span class="${tone(r.perf.pct)}">${esc(pct(r.perf.pct))}</span>`),
+    board("Most meso gain", "Change in meso", (r) => r.perf.change, (r) => `<span class="${tone(r.perf.change)}">${esc(signed(r.perf.change, meso))}</span>`),
+    board("Biggest inventory", "Worth now in meso", (r) => r.perf.value, (r) => `${esc(meso(r.perf.value))}<span class="small muted"> · ${r.items} items</span>`),
+  ].join("");
+}
+
 // ---------- money rates ----------
 async function rateDialog(taken_at, { title = "Money rate", isImport = false } = {}) {
   const snap = state.snapshots.find((s) => s.taken_at === taken_at);
   const last = newestRate(state.snapshots, "USD"), lastE = newestRate(state.snapshots, "EUR");
-  const v = (n) => (n ? meso(n) : "");
+  // entered per 1,000 meso, the way sellers list it (e.g. 0.02656942 EUR); kept as meso per 1 unit
+  const v = (n) => (n ? String(+(1000 / n).toPrecision(7)) : "");
   const ok = await ask({
     title,
     ok: "Save",
     cancel: isImport ? "Skip" : "Cancel",
-    text: "How many meso does one dollar or one euro buy right now? Leave a box empty if you don't know. You can change it later under History.",
+    text: "What do 1,000 meso sell for right now? Leave a box empty if you don't know. You can change it later under History.",
     html: `<div class="add-form__row">
-      <label class="field"><span class="field__label">Meso for $1</span><input class="input" name="usd" value="${esc(v(snap?.rates?.USD || last?.rate))}" placeholder="e.g. 12M"></label>
-      <label class="field"><span class="field__label">Meso for €1</span><input class="input" name="eur" value="${esc(v(snap?.rates?.EUR || lastE?.rate))}" placeholder="e.g. 13M"></label></div>`,
-    note: "Use the rate you see where people sell meso for money. It values what you paid and what your items are worth in real money, so you can see whether meso inflation ate a gain.",
+      <label class="field"><span class="field__label">$ per 1K meso</span><input class="input" name="usd" inputmode="decimal" value="${esc(v(snap?.rates?.USD || last?.rate))}" placeholder="e.g. 0.0285"></label>
+      <label class="field"><span class="field__label">€ per 1K meso</span><input class="input" name="eur" inputmode="decimal" value="${esc(v(snap?.rates?.EUR || lastE?.rate))}" placeholder="e.g. 0.02656942"></label></div>`,
+    note: "Use the price sellers ask for 1,000 meso (G2G and similar). It values what you paid and what your items are worth in real money, so you can see whether meso inflation ate a gain.",
   });
   if (!ok) return null;
   const d = document.querySelector("dialog.ask");
-  return { USD: parseMeso(d.querySelector("[name=usd]").value), EUR: parseMeso(d.querySelector("[name=eur]").value) };
+  const read = (n) => { const x = parseFloat(String(d.querySelector(`[name=${n}]`).value).replace(",", ".").replace(/[^\d.]/g, "")); return x > 0 ? 1000 / x : null; };
+  return { USD: read("usd"), EUR: read("eur") };
 }
 
 async function setRates(taken_at) {
@@ -518,8 +691,15 @@ async function importFile(file) {
 }
 
 // ---------- wiring ----------
+function syncAddDate() {
+  document.querySelectorAll(".add-date").forEach((x) => { const on = x.dataset.addDate === prefs().add_date; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+}
+
 function setView(view) {
   state.view = view;
+  // the Ranking tab sits in its own group at the top: keep both groups' highlight in step
+  document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = t.dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
+  if (view === "ranking") renderRanking();
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
 }
 
@@ -529,6 +709,8 @@ function renderAll() {
   renderMarket();
   renderCrates();
   renderHistory();
+  syncAddDate();
+  if (state.view === "ranking") renderRanking();
 }
 
 function bind() {
@@ -558,10 +740,16 @@ function bind() {
 
   // portfolio
   $("pf-search").addEventListener("input", (e) => { state.pfFilter = e.target.value; renderPortfolio(); });
-  document.querySelectorAll(".win-tab[data-group]").forEach((b) => b.addEventListener("click", () => {
-    state.group = b.dataset.group === "1";
-    document.querySelectorAll(".win-tab[data-group]").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-selected", String(x === b)); });
-    renderPortfolio();
+  document.querySelectorAll(".win-tab[data-mode]").forEach((b) => b.addEventListener("click", () => { setPref({ view: b.dataset.mode }); renderPortfolio(); }));
+  $("grid-sort").addEventListener("change", (e) => { setPref({ grid_sort: e.target.value }); renderPortfolio(); });
+  $("money-btn").addEventListener("click", () => { setPref({ show_money: !showMoney() }); renderAll(); });
+  $("profile-btn").addEventListener("click", () => profileDialog());
+  document.querySelectorAll(".add-date").forEach((b) => b.addEventListener("click", () => { setPref({ add_date: b.dataset.addDate }); syncAddDate(); }));
+  $("rank-tab").addEventListener("click", () => setView("ranking"));
+  document.querySelectorAll(".win-tab[data-period]").forEach((b) => b.addEventListener("click", () => {
+    state.rankPeriod = b.dataset.period;
+    document.querySelectorAll(".win-tab[data-period]").forEach((x) => x.classList.toggle("is-active", x === b));
+    renderRanking();
   }));
   // amount: − and + buttons, and the mouse wheel over the box (saved once you stop scrolling)
   let wheelTimer = null;
@@ -707,6 +895,7 @@ function bind() {
     document.querySelectorAll(".cur-btn").forEach((x) => { const on = x.dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
     renderCrateFilter();
     renderAll();
+    if (!state.profile) profileDialog({ create: true });
   } catch (e) {
     toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
   }

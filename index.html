@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/shared/design/tokens.css">
 <link rel="stylesheet" href="/shared/design/layout.css">
 <link rel="stylesheet" href="/shared/design/components.css">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body>
 <div class="frame">
@@ -33,9 +33,16 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11zm0 2.2 6.5 3.3L12 10.8 5.5 7.5zM5 9.1l6 3v7.6l-6-3zm8 10.6v-7.6l6-3v7.6z"/></svg>
       </button>
     </nav>
+    <nav class="tabs tabs--side" aria-label="Ranking">
+      <button class="tab" id="rank-tab" data-view="ranking" type="button" aria-label="Ranking" title="Ranking: every profile on this PC by % gain, meso gain and biggest inventory">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v2h4v3a5 5 0 0 1-4.6 5A5 5 0 0 1 13 15.9V19h3v2H8v-2h3v-3.1A5 5 0 0 1 7.6 13 5 5 0 0 1 3 8V5h4zm10 4v3.9A3 3 0 0 0 19 8V7zM5 7v1a3 3 0 0 0 2 2.9V7z"/></svg>
+      </button>
+    </nav>
 
     <div class="topbar__actions">
-      <div class="seg" role="group" aria-label="Real money">
+      <button id="profile-btn" class="profile-btn" type="button" title="Your profile: switch, add or edit"><span class="avatar" id="profile-avatar"></span><span id="profile-name">Profile</span></button>
+      <button id="money-btn" class="chip chip-toggle" type="button" aria-pressed="true" title="Show or hide real money (USD/EUR). Your rates stay saved.">Real money</button>
+      <div class="seg money-only" role="group" aria-label="Real money">
         <button class="seg__btn cur-btn is-active" data-cur="USD" type="button" aria-pressed="true" title="Show real money in US dollars">$ USD</button>
         <button class="seg__btn cur-btn" data-cur="EUR" type="button" aria-pressed="false" title="Show real money in euros">€ EUR</button>
       </div>
@@ -47,8 +54,8 @@
 
   <div class="infobar" role="status" aria-live="polite">
     <span id="last-import">No CSV imported yet.</span>
-    <span id="rate-text" class="muted"></span>
-    <button id="rate-btn" class="btn btn--ghost btn--sm" type="button" title="Set how many meso one dollar and one euro buy, for the newest import">Set money rate</button>
+    <span id="rate-text" class="muted money-only"></span>
+    <button id="rate-btn" class="btn btn--ghost btn--sm money-only" type="button" title="Set what 1,000 meso sell for in dollars and euros, for the newest import">Set money rate</button>
   </div>
 
   <main>
@@ -59,10 +66,19 @@
         <div class="tile__head ms-window__head">
           <h2 class="tile__title">Inventory</h2>
           <div class="win-tabs" role="tablist" aria-label="Inventory view">
-            <button class="win-tab is-active" type="button" role="tab" data-group="0" aria-selected="true" title="Every item in one list">All items</button>
-            <button class="win-tab" type="button" role="tab" data-group="1" aria-selected="false" title="Your items grouped by crate, with totals per crate">By crate</button>
+            <button class="win-tab is-active" type="button" role="tab" data-mode="list" aria-selected="true" title="Every item in one list">All items</button>
+            <button class="win-tab" type="button" role="tab" data-mode="crate" aria-selected="false" title="Your items grouped by crate, with totals per crate">By crate</button>
+            <button class="win-tab" type="button" role="tab" data-mode="grid" aria-selected="false" title="Your items as an in-game inventory: icons with their amount">Grid</button>
           </div>
           <div class="toolbar">
+            <select id="grid-sort" class="select" aria-label="Sort the grid" title="Sort the grid" hidden>
+              <option value="value">Most worth</option>
+              <option value="pl">Most meso gain</option>
+              <option value="plPct">Most % gain</option>
+              <option value="name">A to Z</option>
+              <option value="crate">By crate</option>
+              <option value="order">Your order</option>
+            </select>
             <label class="search-box">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
               <input id="pf-search" class="input" type="search" placeholder="Filter your items" aria-label="Filter your items" autocomplete="off">
@@ -93,9 +109,30 @@
               <input id="mk-search" class="input" type="search" placeholder="Search cash items" aria-label="Search cash items" autocomplete="off">
             </label>
             <div class="crate-pick" id="mk-crate" role="group" aria-label="Show the items of one crate"></div>
+            <div class="seg" role="group" aria-label="Bought on, for items you add">
+              <button class="seg__btn add-date is-active" data-add-date="today" type="button" aria-pressed="true" title="Items you add are bought today">Today</button>
+              <button class="seg__btn add-date" data-add-date="release" type="button" aria-pressed="false" title="Items you add were bought at their crate's release">Release</button>
+            </div>
           </div>
           <div id="mk-table"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- Ranking -->
+    <section id="view-ranking" class="view stack" aria-label="Ranking">
+      <div class="tile-surface ms-window">
+        <div class="tile__head ms-window__head">
+          <h2 class="tile__title">Ranking</h2>
+          <div class="win-tabs" role="tablist" aria-label="Period">
+            <button class="win-tab is-active" type="button" data-period="total" title="Against what each player paid">Total</button>
+            <button class="win-tab" type="button" data-period="month" title="Market change over the last 30 days">Monthly</button>
+            <button class="win-tab" type="button" data-period="week" title="Market change over the last 7 days">Weekly</button>
+            <button class="win-tab" type="button" data-period="day" title="Market change over the last day">Daily</button>
+          </div>
+        </div>
+        <div class="tile__body"><div id="ranking" class="rank-grid"></div>
+          <p class="small muted">Every profile on this PC. Total compares worth now with what was paid. Monthly, weekly and daily compare today's prices with the import nearest that long ago, for what each player holds now.</p></div>
       </div>
     </section>
 
@@ -153,6 +190,6 @@
     <p class="small muted footer__note">Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Prices come from your imported CSV; money values use the rates you enter and are estimates.</p>
   </footer>
 </div>
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
