@@ -218,3 +218,7 @@ body.no-money .money-only { display: none !important; }
 /* chart series */
 .s-worth { --c: var(--accent); }
 .s-paid { --c: var(--muted); }
+
+/* Header tabs: the game's own item icons, drawn at whole-pixel size (32 px art at 1x) */
+.tabs .tab-ico { width: auto; height: auto; image-rendering: pixelated; }
+.tabs .tab-ico--crate { width: 30px; height: auto; } /* crate art is 60 px: shown at exactly half */
