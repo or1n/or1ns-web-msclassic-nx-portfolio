@@ -638,6 +638,11 @@ function bind() {
   // the whole Inventory window takes drops, and so does its tab (from Crates)
   initDropZone($("drop"), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
   initDropZone(document.querySelector('[data-view="inventory"]'), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
+  $("copy-names").addEventListener("click", async (e) => {
+    const names = [...$("mk-table").querySelectorAll("tr[data-item]")].map((tr) => tr.dataset.item);
+    try { await navigator.clipboard.writeText(names.join("\n")); flash(e.currentTarget, `Copied ${names.length}`); }
+    catch { toast("The browser did not allow copying.", { tone: "warn" }); }
+  });
   $("mk-search").addEventListener("input", (e) => { state.mkFilter = e.target.value; renderMarket(); });
   $("mk-search").addEventListener("keydown", (e) => {
     // Enter adds the first match
