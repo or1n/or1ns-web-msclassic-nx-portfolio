@@ -3,54 +3,12 @@
    brown frames, gold meso) while keeping the shared layout, spacing and components. */
 :root { --frame-max: 1560px; }
 
-:root[data-theme="light"] {
-  --bg: #f3e7cf;
-  --bg-2: #ead9b8;
-  --panel: #fffaf0;
-  --panel-2: #fbefd6;
-  --border: #d9b98a;
-  --fg: #3b2410;
-  --muted: #86654a;
-  --accent: #e0761f;
-  --accent-ink: #ffffff;
-  --link: #a8531a;
-  --good: #2f7a3b;
-  --bad: #b53a2a;
-  --ms-head-1: #f59a3c;
-  --ms-head-2: #d9661a;
-  --ms-head-ink: #ffffff;
-  --ms-frame: #8a5526;
-  --ms-gold: #c99412;
-}
-:root[data-theme="dark"] {
-  --bg: #1d1712;
-  --bg-2: #241c15;
-  --panel: #2c2219;
-  --panel-2: #36291e;
-  --border: #5a4128;
-  --fg: #f6ead6;
-  --muted: #bfa483;
-  --accent: #f0913a;
-  --accent-ink: #231407;
-  --link: #f3b06a;
-  --ms-head-1: #c86a22;
-  --ms-head-2: #9a4a14;
-  --ms-head-ink: #fff4e4;
-  --ms-frame: #7a4a1e;
-  --ms-gold: #f0c348;
-}
-body { background: radial-gradient(ellipse at top, var(--bg-2), var(--bg) 60%) fixed; }
-
+/* Colours: /shared/design/themes/maplestory.css (shared by every MapleStory app) */
 main { margin-top: var(--space-4); }
 .view { display: none; }
 .view.is-active { display: flex; }
 .view.stack { flex-direction: column; gap: var(--space-4); }
 
-/* Maple-style windows: orange title bar, framed body */
-.ms-window { border: 2px solid var(--ms-frame); box-shadow: var(--shadow), inset 0 0 0 1px color-mix(in srgb, var(--panel) 60%, transparent); }
-.ms-window__head { background: linear-gradient(var(--ms-head-1), var(--ms-head-2)); color: var(--ms-head-ink); border-bottom: 2px solid var(--ms-frame); flex-wrap: wrap; gap: var(--space-3); }
-.ms-window__head .tile__title { color: var(--ms-head-ink); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35); letter-spacing: 0.02em; }
-.ms-window__head .muted { color: color-mix(in srgb, var(--ms-head-ink) 80%, transparent); }
 .stat__value { color: var(--fg); }
 .stats .stat:first-child .stat__value { color: var(--ms-gold); }
 
