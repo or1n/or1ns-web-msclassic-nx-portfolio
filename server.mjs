@@ -75,7 +75,7 @@ const cleanPrefs = (p = {}) => ({
   show_money: p.show_money !== false,
   view: ["list", "crate", "grid"].includes(p.view) ? p.view : "list",
   grid_sort: str(p.grid_sort, 20) || "value",
-  add_date: p.add_date === "release" ? "release" : "today",
+  add_date: p.add_date === "release" || DATE.test(p.add_date) ? p.add_date : "today",
 });
 
 async function readHistory() {

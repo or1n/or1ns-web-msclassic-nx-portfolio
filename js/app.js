@@ -1,6 +1,8 @@
 // MSClassic Cash Portfolio: page wiring. Logic lives in core.js (pure, tested); shared UI comes from /shared/.
 import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
 import { esc } from "/shared/js/kit.mjs";
+import { trimImage } from "/shared/js/image.mjs";
+import { initCursor } from "/shared/js/cursor.mjs";
 import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
@@ -45,8 +47,8 @@ const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-
 const iconImg = (item, size = 32) => (item?.icon
   ? `<img class="item-icon" src="${esc(item.icon)}" alt="" width="${size}" height="${size}" loading="lazy">`
   : `<span class="item-icon item-icon--none" aria-hidden="true">?</span>`);
-/** Cash Shop: a shopping bag with the coin mark. */
-const SHOP = `<svg class="shop-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6z" fill="currentColor" opacity=".25"/><path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="14.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+/** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img, via maplestory.io), kept locally. */
+const SHOP = `<img class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 const crateIcon = (c, size = 28) => (c
   ? `<span class="crate-ico" title="${esc(crateLabel(c))}">${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(crateLabel(c))}" width="${size}" height="${size}" loading="lazy">` : `<span>${esc(crateLabel(c).slice(0, 2))}</span>`}</span>`
@@ -137,26 +139,28 @@ function renderInfo() {
   $("rate-btn").hidden = !last;
   // real money on or off: the numbers stay, only hidden
   document.body.classList.toggle("no-money", !showMoney());
-  $("money-btn").setAttribute("aria-pressed", String(showMoney()));
+  document.querySelectorAll(".cur-btn").forEach((x) => { const on = showMoney() ? x.dataset.cur === cur() : x.dataset.cur === "off"; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
   const p = me();
   $("profile-name").textContent = p ? p.name : "Make a profile";
-  $("profile-avatar").innerHTML = p ? avatarHtml(p, 28) : "+";
+  $("profile-sub").textContent = p ? [p.real_name, p.discord ? `@${p.discord}` : ""].filter(Boolean).join(" · ") : "";
+  $("profile-avatar").innerHTML = p ? avatarHtml(p, 48) : "+";
 }
 
 // ---------- portfolio ----------
 const PF_COLS = [
-  { key: "name", label: "Item", width: "270px", tip: "The item. Drag a row by its handle to set your own order." },
-  { key: "crate", label: "Crate", width: "64px", tip: "The crate it comes from (hover the icon for its name)." },
-  { key: "qty", label: "Amount", width: "84px", cls: "num", tip: "How many you have." },
-  { key: "cost", label: "Paid each", width: "130px", cls: "num", tip: "What you paid for one, in meso (edit it; 9.5M and 250K work), with the total below." },
-  { key: "bought", label: "Bought on", width: "150px", tip: "The date you bought it; it picks the money rate for what you paid." },
-  { key: "price", label: "Price now", width: "100px", cls: "num", tip: "The typical market price now, each." },
-  { key: "value", label: "Worth", width: "100px", cls: "num", tip: "Price now × amount." },
-  { key: "pl", label: "Gain", width: "104px", cls: "num", tip: "Worth minus what you paid, in meso." },
+  { key: "name", label: "Item", width: "230px", tip: "The item. Drag a row by its handle to set your own order. Click the name for its price history." },
+  { key: "crate", label: "Crate", width: "52px", tip: "The crate it comes from (hover the icon for its name)." },
+  { key: "qty", label: "Amount", width: "92px", cls: "num", tip: "How many you have. Scroll over it, or use − and +." },
+  { key: "cost", label: "Paid each", width: "96px", cls: "num", tip: "What you paid for one, in meso. Edit it; 9.5M and 250K work." },
+  { key: "costTotal", label: "Paid", width: "84px", cls: "num", tip: "Paid each × amount." },
+  { key: "bought", label: "Bought on", width: "200px", tip: "Release (the crate's first day) or a date; it picks the money rate for what you paid." },
+  { key: "price", label: "Price now", width: "88px", cls: "num", tip: "The typical market price now, each. Hover for its 24-hour change." },
+  { key: "value", label: "Worth", width: "88px", cls: "num", tip: "Price now × amount." },
+  { key: "pl", label: "Gain", width: "92px", cls: "num", tip: "Worth minus what you paid, in meso." },
   { key: "plPct", label: "Gain %", width: "84px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
-  { key: "valueFx", label: "Worth $", width: "96px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
-  { key: "plFx", label: "Gain $", width: "110px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
-  { key: "actions", label: "", width: "48px", cls: "c-act", tip: "" },
+  { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
+  { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
+  { key: "actions", label: "", width: "44px", cls: "c-act", tip: "" },
 ];
 
 function pfRows() {
@@ -190,13 +194,14 @@ function renderSummary() {
 function pfCell(c, r) {
   const h = r.h;
   switch (c.key) {
-    case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<div><button type="button" class="link-btn strong" data-info="${esc(r.item.name)}" title="Price history of ${esc(r.item.name)}">${esc(r.item.name)}</button>${h.note ? `<div class="small muted clamp-2" title="${esc(h.note)}">${esc(h.note)}</div>` : ""}</div></div>`;
+    case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.item.name)}" title="${esc(r.item.name)}${h.note ? ` · ${h.note}` : ""}: price history">${esc(r.item.name)}</button>${h.note ? `<span class="note-dot" title="${esc(h.note)}" aria-label="Note: ${esc(h.note)}">✎</span>` : ""}</div>`;
     case "crate": return crateIcon(r.crate);
     case "qty": return `<div class="stepper" data-id="${esc(h.id)}" title="Scroll over it, or use − and +">
       <button type="button" class="stepper__btn" data-step="-1" aria-label="One less">−</button>
       <input class="cell-input stepper__val" type="text" inputmode="numeric" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">
       <button type="button" class="stepper__btn" data-step="1" aria-label="One more">+</button></div>`;
-    case "cost": return `<input class="cell-input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K."><div class="small muted">${r.cost != null && r.qty !== 1 ? `${esc(meso(r.cost))} total` : ""}</div>`;
+    case "cost": return `<input class="cell-input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K.">`;
+    case "costTotal": return r.cost == null ? "—" : `<span class="${r.qty > 1 ? "" : "muted"}" title="${esc(full(r.cost))}">${esc(meso(r.cost))}</span>`;
     case "bought": {
       const rel = h.bought_at === "release";
       const start = crateStart(r.crate);
@@ -206,12 +211,12 @@ function pfCell(c, r) {
           <option value="date"${rel ? "" : " selected"}>Date</option></select>
         ${rel ? "" : `<input class="cell-input" type="date" value="${esc(h.bought_at || "")}" data-edit="bought_at" data-id="${esc(h.id)}" aria-label="Bought on">`}</div>`;
     }
-    case "price": return `<span title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>${r.change_24h ? `<div class="small ${tone(r.change_24h)}">${esc(pct(r.change_24h / 100, 0))} 24h</div>` : ""}`;
+    case "price": return `<span class="${tone(r.change_24h)}" title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}${r.change_24h ? ` · 24h ${pct(r.change_24h / 100, 0)}` : ""}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>`;
     case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
     case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
     case "plPct": return r.plPct == null ? "—" : `<span class="pct-pill ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
     case "valueFx": return esc(money(r.valueFx));
-    case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}">${esc(money(r.plFx))}</span>${r.inflation ? `<div class="small muted" title="Meso per ${cur()} changed this much since you bought">meso ${esc(pct(r.inflation, 0))}</div>` : ""}`;
+    case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
     default: return "";
   }
@@ -223,7 +228,7 @@ function groupCell(c, node, { open }) {
     case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>`;
     case "crate": return `<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
     case "qty": return `<span class="strong">${t.qty}</span>`;
-    case "cost": return esc(meso(t.cost));
+    case "costTotal": return esc(meso(t.cost));
     case "value": return `<span class="strong" title="${esc(full(t.value))}">${esc(meso(t.value))}</span>`;
     case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span>`;
     case "plPct": return t.plPct == null ? "—" : `<span class="pct-pill ${tone(t.plPct)}">${esc(pct(t.plPct))}</span>`;
@@ -271,17 +276,14 @@ function renderGrid(host, rows) {
   const t = totals(rows);
   const slots = sorted.map((r) => {
     const tip = [r.item.name, `×${r.qty}`, `Worth ${meso(r.value)}`, r.pl != null ? `Gain ${signed(r.pl, meso)} (${pct(r.plPct)})` : "", crateText(r.crate)].filter(Boolean).join(" · ");
-    return `<button type="button" class="inv-slot ${tone(r.pl)}" data-info="${esc(r.item.name)}" title="${esc(tip)}" aria-label="${esc(tip)}">
-      ${r.item.icon ? `<img src="${esc(r.item.icon)}" alt="" width="32" height="32" loading="lazy">` : `<span class="muted">?</span>`}
+    return `<button type="button" class="inv-slot" data-info="${esc(r.item.name)}" title="${esc(tip)}" aria-label="${esc(tip)}">
+      ${r.item.icon ? `<img src="${esc(r.item.icon)}" alt="" loading="lazy">` : `<span class="muted">?</span>`}
       ${r.qty > 1 ? `<span class="inv-slot__qty">${r.qty}</span>` : ""}
       ${key === "plPct" && r.plPct != null ? `<span class="inv-slot__tag ${tone(r.plPct)}">${esc(pct(r.plPct, 0))}</span>` : key === "pl" && r.pl != null ? `<span class="inv-slot__tag ${tone(r.pl)}">${esc(signed(r.pl, meso))}</span>` : key === "value" && r.value != null ? `<span class="inv-slot__tag">${esc(meso(r.value))}</span>` : ""}
     </button>`;
   });
-  // a few empty slots after your items, like the game's bag
-  const empty = Math.max(8, (8 - (slots.length % 8)) % 8 + 8);
   host.innerHTML = `<div class="ms-inv">
-    <div class="ms-inv__tabs" aria-hidden="true"><span>EQUIP</span><span>USE</span><span>SETUP</span><span>ETC</span><span class="is-active">CASH</span></div>
-    <div class="ms-inv__grid">${slots.join("")}${'<span class="inv-slot inv-slot--empty"></span>'.repeat(empty)}</div>
+    <div class="ms-inv__grid">${slots.join("")}</div>
     <div class="ms-inv__foot"><span class="ms-inv__coin" aria-hidden="true"></span><span title="${esc(full(t.value))}">${esc(t.value == null ? "—" : Math.round(t.value).toLocaleString("en-US"))}</span>
       <span class="small ${tone(t.pl)}">${t.pl == null ? "" : `${esc(signed(t.pl, meso))} · ${esc(pct(t.plPct))}`}</span></div>
   </div>`;
@@ -354,10 +356,10 @@ function quickAdd(name) {
   let id;
   // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount
   const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
-  const release = prefs().add_date === "release" && crateStart(cratesOf(state.catalog, name)[0]);
-  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: release ? "release" : today() }); });
+  const bought = addDateFor(name);
+  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought }); });
   // stacking may have merged it into an existing line: light that one up
-  id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === (release ? "release" : today()))?.id;
+  id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === bought)?.id;
   const shift = anchor.getBoundingClientRect().top - before;
   if (shift && state.view === "inventory") window.scrollBy({ top: shift, behavior: "instant" });
   toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
@@ -383,10 +385,10 @@ function flashRow(id, { scroll = true } = {}) {
 // ---------- market ----------
 const MK_COLS = [
   { key: "add", label: "", width: "48px", sort: false },
-  { key: "name", label: "Item", width: "300px", tip: "Item name. Click it for its price history." },
-  { key: "owned", label: "You own", width: "84px", cls: "num", tip: "How many you have in your inventory, to check you added the right amount." },
-  { key: "crate", label: "Crate", width: "130px", tip: "The crate it comes from (hover the icon), with its drop rate." },
-  { key: "price", label: "Price", width: "110px", cls: "num", tip: "Typical market price." },
+  { key: "name", label: "Item", width: "240px", tip: "Item name. Click it for its price history." },
+  { key: "owned", label: "You own", width: "76px", cls: "num", tip: "How many you have in your inventory, to check you added the right amount." },
+  { key: "crate", label: "Crate", width: "120px", tip: "The crate it comes from (hover the icon), with its drop rate." },
+  { key: "price", label: "Price", width: "96px", cls: "num", tip: "Typical market price." },
   { key: "change", label: "24h", width: "80px", cls: "num", tip: "Price change in the last 24 hours." },
   { key: "trend", label: "7 days", width: "90px", cls: "num", tip: "Price trend over 7 days." },
   { key: "sales", label: "Sales", width: "80px", cls: "num", tip: "Sales meso.watch counted: a low count means a less reliable price." },
@@ -417,7 +419,7 @@ function renderMarket() {
   const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
   const body = rows.map((r) => `<tr data-item="${esc(r.i.name)}" draggable="true" class="${r.owned ? "is-owned" : ""}" title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(r.i.name)}" aria-label="Add ${esc(r.i.name)}" title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
-      <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong" data-info="${esc(r.i.name)}" title="Price history of ${esc(r.i.name)}">${esc(r.i.name)}</button></div></td>
+      <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.i.name)}" title="${esc(r.i.name)}: price history">${esc(r.i.name)}</button></div></td>
       <td class="num">${r.owned ? `<span class="own-badge" title="You own ${r.owned}">×${r.owned}</span>` : `<span class="muted">—</span>`}</td>
       <td class="small"><div class="crate-cell">${r.crates.length ? r.crates.map((c) => crateIcon(c, 24)).join("") + (r.rate != null ? ` <span class="muted">${r.rate}%</span>` : "") : `${crateIcon(null)}${r.i.nx_price ? ` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? ` <span class="muted">off sale</span>` : ""}`}</div></td>
       <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
@@ -547,9 +549,6 @@ function renderHistory() {
 }
 
 // ---------- profiles ----------
-function fileToDataUrl(file) {
-  return new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error); r.readAsDataURL(file); });
-}
 
 /** Switch, add or edit a profile: in-game name, optional real name and Discord, and a picture. */
 async function profileDialog({ create = !state.profile } = {}) {
@@ -582,13 +581,17 @@ async function profileDialog({ create = !state.profile } = {}) {
   let picked = null;
   const ac = new AbortController(); // the dialog element is reused: drop these listeners when it closes
   done.finally(() => ac.abort());
-  d.querySelector("[name=avatar]").addEventListener("change", async (e) => {
+  d.addEventListener("change", async (e) => {
+    if (e.target.name !== "avatar") return;
     const f = e.target.files[0];
     if (!f) return;
-    if (f.size > 1.5e6) { toast("Pick a picture under 1.5 MB.", { tone: "warn" }); return; }
-    picked = await fileToDataUrl(f);
-    e.target.closest("label").innerHTML = `<img class="avatar__img" src="${picked}" alt="" width="96" height="96">` + e.target.outerHTML;
-  });
+    if (f.size > 5e6) { toast("Pick a picture under 5 MB.", { tone: "warn" }); return; }
+    // cut away the empty space around the character, so it fills its circle
+    try { picked = await trimImage(f, { pad: 2, max: 384 }); } catch (err) { toast(err.message, { tone: "bad" }); return; }
+    const label = e.target.closest("label");
+    label.querySelector(".avatar__img, .avatar__letter")?.remove();
+    label.insertAdjacentHTML("afterbegin", `<img class="avatar__img" src="${picked}" alt="">`);
+  }, { signal: ac.signal });
   d.addEventListener("click", async (e) => {
     const sw = e.target.closest("[data-switch]");
     if (sw) { d.close(); await switchProfile(sw.dataset.switch); return; }
@@ -632,7 +635,7 @@ async function renderRanking() {
     const list = rows.filter((r) => get(r) != null).sort((a, b) => get(b) - get(a));
     return `<div class="rank-board"><h3 class="rank-board__title" title="${esc(tip)}">${esc(title)}</h3>
       ${list.length ? `<ol class="rank-list">${list.map((r, i) => `<li class="${r.pl.id === state.profile ? "is-me" : ""}">
-        <span class="rank-pos rank-pos--${i + 1}">${i + 1}</span><span class="avatar">${avatarHtml(r.pl, 36)}</span>
+        <span class="rank-pos rank-pos--${i + 1}">${i + 1}</span><span class="avatar">${avatarHtml(r.pl, 144)}</span>
         <span class="rank-who"><span class="strong">${esc(r.pl.name)}</span>${r.pl.discord ? `<span class="small muted">@${esc(r.pl.discord)}</span>` : ""}</span>
         <span class="rank-val">${fmt(r)}</span></li>`).join("")}</ol>` : `<p class="small muted">No data for this period yet.${per !== "total" ? " It needs an import from that long ago." : ""}</p>`}</div>`;
   };
@@ -691,8 +694,18 @@ async function importFile(file) {
 }
 
 // ---------- wiring ----------
+/** The bought-on date new items get: today, their crate's release (when known), or the date you set. */
+function addDateFor(name) {
+  const a = prefs().add_date;
+  if (a === "release") return crateStart(cratesOf(state.catalog, name)[0]) ? "release" : today();
+  return /^\d{4}-\d{2}-\d{2}$/.test(a) ? a : today();
+}
 function syncAddDate() {
-  document.querySelectorAll(".add-date").forEach((x) => { const on = x.dataset.addDate === prefs().add_date; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+  const a = prefs().add_date;
+  const mode = /^\d{4}/.test(a) ? "date" : a;
+  document.querySelectorAll(".add-date").forEach((x) => { const on = x.dataset.addDate === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+  $("add-date-pick").hidden = mode !== "date";
+  if (mode === "date") $("add-date-pick").value = a;
 }
 
 function setView(view) {
@@ -727,9 +740,13 @@ function bind() {
   });
   $("rate-btn").addEventListener("click", () => { const last = state.snapshots[state.snapshots.length - 1]; if (last) setRates(last.taken_at); });
   document.querySelectorAll(".cur-btn").forEach((b) => b.addEventListener("click", () => {
-    state.settings.currency = b.dataset.cur;
-    document.querySelectorAll(".cur-btn").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-pressed", String(x === b)); });
-    saveSettings().catch(() => {});
+    // "Meso" hides real money (the rates and numbers stay); $ or € shows it in that currency
+    if (b.dataset.cur === "off") setPref({ show_money: false });
+    else {
+      setPref({ show_money: true });
+      state.settings.currency = b.dataset.cur;
+      saveSettings().catch(() => {});
+    }
     renderAll();
   }));
   document.querySelectorAll(".hist-btn").forEach((b) => b.addEventListener("click", () => {
@@ -742,9 +759,15 @@ function bind() {
   $("pf-search").addEventListener("input", (e) => { state.pfFilter = e.target.value; renderPortfolio(); });
   document.querySelectorAll(".win-tab[data-mode]").forEach((b) => b.addEventListener("click", () => { setPref({ view: b.dataset.mode }); renderPortfolio(); }));
   $("grid-sort").addEventListener("change", (e) => { setPref({ grid_sort: e.target.value }); renderPortfolio(); });
-  $("money-btn").addEventListener("click", () => { setPref({ show_money: !showMoney() }); renderAll(); });
   $("profile-btn").addEventListener("click", () => profileDialog());
-  document.querySelectorAll(".add-date").forEach((b) => b.addEventListener("click", () => { setPref({ add_date: b.dataset.addDate }); syncAddDate(); }));
+  document.querySelectorAll(".add-date").forEach((b) => b.addEventListener("click", () => {
+    const m = b.dataset.addDate;
+    setPref({ add_date: m === "date" ? ($("add-date-pick").value || today()) : m });
+    syncAddDate();
+    if (m === "date") $("add-date-pick").showPicker?.();
+  }));
+  $("add-date-pick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { setPref({ add_date: e.target.value }); syncAddDate(); } });
+  initCursor({ theme: "maplestory" });
   $("rank-tab").addEventListener("click", () => setView("ranking"));
   document.querySelectorAll(".win-tab[data-period]").forEach((b) => b.addEventListener("click", () => {
     state.rankPeriod = b.dataset.period;
