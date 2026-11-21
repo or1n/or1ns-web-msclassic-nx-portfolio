@@ -1,0 +1,200 @@
+// Portfolio maths. Pure: no DOM, no Node built-ins (page, server and tests share it).
+//
+// Data shapes
+//   catalog   data/catalog.json: { crates: [{ id, name, label, price_nx, price_unit, items: [{ name, rate, rate_source }] }],
+//                                  items: [{ name, code, icon, crates: [id], nx_price, on_sale }] }
+//   snapshot  one CSV import: { taken_at, source, rates: { USD, EUR } (meso for 1 unit, optional), items: [{ name, typical, … }] }
+//   holding   { id, name, qty, buy_price (meso each), bought_at (YYYY-MM-DD), crate (id or null), note, order }
+//
+// Money in real currency: each import may carry "meso per 1 USD" and "meso per 1 EUR". A holding's cost is turned
+// into money with the rate at its purchase date, its value with the newest rate, so the real-money result shows
+// whether meso inflation ate a meso gain.
+
+export const CURRENCIES = { USD: "$", EUR: "€" };
+
+/** Newest price per item over all imports (an item missing from one import keeps its last price). */
+export function latestPrices(snapshots) {
+  const map = new Map();
+  for (const s of [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at))) {
+    for (const it of s.items) if (it.typical != null) map.set(it.name, { ...it, taken_at: s.taken_at });
+  }
+  return map;
+}
+
+/** Price of one item at a moment: the newest import at or before `iso` that priced it. */
+export function priceAt(snapshots, name, iso) {
+  let best = null;
+  for (const s of snapshots) {
+    if (s.taken_at > iso) continue;
+    const it = s.items.find((i) => i.name === name);
+    if (it?.typical != null && (!best || s.taken_at > best.t)) best = { t: s.taken_at, price: it.typical };
+  }
+  return best?.price ?? null;
+}
+
+/**
+ * Meso per 1 unit of currency at a date: the newest import with that rate at or before the date,
+ * else the first one after it (a purchase from before your first rate uses your first rate). null when none.
+ */
+export function rateAt(snapshots, currency, iso) {
+  const withRate = snapshots.filter((s) => s.rates?.[currency] > 0).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  if (!withRate.length) return null;
+  const end = iso.length <= 10 ? `${iso}T23:59:59.999Z` : iso;
+  const before = withRate.filter((s) => s.taken_at <= end).pop();
+  return { rate: (before || withRate[0]).rates[currency], taken_at: (before || withRate[0]).taken_at, exact: !!before };
+}
+
+export const newestRate = (snapshots, currency) => rateAt(snapshots, currency, "9999-12-31");
+
+/** Crates an item comes from, as catalog objects. */
+export function cratesOf(catalog, name) {
+  return catalog.crates.filter((c) => c.items.some((i) => i.name === name));
+}
+
+export function crateLabel(c) {
+  return c ? `${c.name}${c.label ? ` (${c.label})` : ""}` : "Cash Shop";
+}
+
+/** One row per holding with today's worth, in meso and in the chosen currency. */
+export function valueRows(holdings, catalog, snapshots, currency = "USD") {
+  const prices = latestPrices(snapshots);
+  const now = newestRate(snapshots, currency);
+  const items = new Map(catalog.items.map((i) => [i.name, i]));
+  return holdings.map((h) => {
+    const item = items.get(h.name) || { name: h.name, icon: null, crates: [] };
+    const crate = catalog.crates.find((c) => c.id === h.crate) || cratesOf(catalog, h.name)[0] || null;
+    const p = prices.get(h.name);
+    const price = p?.typical ?? null;
+    const qty = Number(h.qty) || 0;
+    const cost = h.buy_price != null && h.buy_price !== "" ? Number(h.buy_price) * qty : null;
+    const value = price != null ? price * qty : null;
+    const pl = value != null && cost != null ? value - cost : null;
+    const buy = h.bought_at ? rateAt(snapshots, currency, h.bought_at) : null;
+    const costFx = cost != null && buy ? cost / buy.rate : null;
+    const valueFx = value != null && now ? value / now.rate : null;
+    return {
+      h, item, crate, qty, price, priced_at: p?.taken_at ?? null, change_24h: p?.change_24h ?? null, trend_7d: p?.trend_7d ?? null,
+      cost, value, pl, plPct: pl != null && cost ? pl / cost : null,
+      costFx, valueFx, plFx: costFx != null && valueFx != null ? valueFx - costFx : null,
+      // how much more meso one unit of money buys now than when you bought: > 0 means meso lost value
+      inflation: buy && now ? now.rate / buy.rate - 1 : null,
+      buyRate: buy, nowRate: now,
+    };
+  });
+}
+
+/** Sum of a list of rows (null when nothing in it is known). */
+export function totals(rows) {
+  const sum = (k) => (rows.some((r) => r[k] != null) ? rows.reduce((s, r) => s + (r[k] ?? 0), 0) : null);
+  const t = { count: rows.length, qty: rows.reduce((s, r) => s + r.qty, 0), cost: sum("cost"), value: sum("value"), pl: sum("pl"), costFx: sum("costFx"), valueFx: sum("valueFx"), plFx: sum("plFx") };
+  // the P/L percentage only over rows that have both a cost and a value
+  const both = rows.filter((r) => r.cost != null && r.value != null);
+  const c = both.reduce((s, r) => s + r.cost, 0);
+  t.plPct = c ? both.reduce((s, r) => s + r.value, 0) / c - 1 : null;
+  t.unpriced = rows.filter((r) => r.price == null).length;
+  return t;
+}
+
+/** Rows grouped by crate, biggest worth first: [{ key, crate, rows, totals }]. */
+export function byCrate(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const key = r.crate?.id || "shop";
+    if (!groups.has(key)) groups.set(key, { key, crate: r.crate, rows: [] });
+    groups.get(key).rows.push(r);
+  }
+  return [...groups.values()].map((g) => ({ ...g, totals: totals(g.rows) })).sort((a, b) => (b.totals.value ?? -1) - (a.totals.value ?? -1));
+}
+
+/**
+ * What one crate is worth on the market now:
+ *   ev       expected meso from opening one (rate × price over the priced items)
+ *   coverage share of the drop chance that has a price (ev only counts what is priced)
+ *   perNx    meso per NX spent (ev / NX price), comparable across crates
+ */
+export function crateStats(catalog, snapshots, holdings = []) {
+  const prices = latestPrices(snapshots);
+  return catalog.crates.map((c) => {
+    const items = c.items.map((i) => {
+      const p = prices.get(i.name);
+      return { ...i, price: p?.typical ?? null, sales: p?.sales ?? null, owned: holdings.filter((h) => h.name === i.name).reduce((s, h) => s + (Number(h.qty) || 0), 0) };
+    });
+    const priced = items.filter((i) => i.price != null && i.rate != null);
+    const ev = priced.length ? priced.reduce((s, i) => s + (i.rate / 100) * i.price, 0) : null;
+    const coverage = priced.reduce((s, i) => s + i.rate, 0) / 100;
+    const sorted = [...priced].sort((a, b) => b.price - a.price);
+    const nx = c.price_unit === "NX" ? c.price_nx : null;
+    // chance of getting an item worth more than the crate's cost in meso is shown by the app when a rate is known
+    return {
+      crate: c, items, ev, coverage, perNx: ev != null && nx ? ev / nx : null,
+      top: sorted[0] || null, bottom: sorted[sorted.length - 1] || null,
+      median: sorted.length ? sorted[Math.floor(sorted.length / 2)].price : null,
+      totalListed: items.reduce((s, i) => s + (i.price ?? 0), 0),
+      owned: items.reduce((s, i) => s + i.owned, 0),
+      ownedValue: items.reduce((s, i) => s + (i.price ?? 0) * i.owned, 0),
+    };
+  });
+}
+
+/** Chance (0–1) that one crate gives an item worth at least `meso`. */
+export function chanceAtLeast(stats, meso) {
+  return stats.items.filter((i) => i.price != null && i.rate != null && i.price >= meso).reduce((s, i) => s + i.rate, 0) / 100;
+}
+
+/**
+ * Portfolio over time: at every import, the worth of what you held then (holdings bought later are left out).
+ * -> [{ t, value, cost, valueFx, rate }]
+ */
+export function portfolioSeries(holdings, snapshots, currency = "USD") {
+  const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  return list.map((s) => {
+    const held = holdings.filter((h) => !h.bought_at || `${h.bought_at}T00:00:00.000Z` <= s.taken_at || h.bought_at <= s.taken_at.slice(0, 10));
+    let value = 0, cost = 0, any = false;
+    for (const h of held) {
+      const p = priceAt(list, h.name, s.taken_at);
+      if (p == null) continue;
+      any = true;
+      value += p * (Number(h.qty) || 0);
+      cost += (Number(h.buy_price) || 0) * (Number(h.qty) || 0);
+    }
+    const r = rateAt(list, currency, s.taken_at);
+    return { t: Date.parse(s.taken_at), value: any ? value : null, cost: any ? cost : null, valueFx: any && r ? value / r.rate : null, rate: r?.rate ?? null };
+  }).filter((p) => p.value != null);
+}
+
+/** Holdings sorted by one column; "order" is your own drag-and-drop order. */
+export function sortHoldingRows(rows, key = "order", dir = 1) {
+  const get = {
+    order: (r) => r.h.order ?? 0, name: (r) => r.item.name.toLowerCase(), crate: (r) => crateLabel(r.crate).toLowerCase(),
+    qty: (r) => r.qty, price: (r) => r.price, value: (r) => r.value, cost: (r) => r.cost, pl: (r) => r.pl,
+    plPct: (r) => r.plPct, valueFx: (r) => r.valueFx, plFx: (r) => r.plFx, bought: (r) => r.h.bought_at || "",
+  }[key] || ((r) => r.h.order ?? 0);
+  return [...rows].sort((a, b) => {
+    const x = get(a), y = get(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;                                // unknown values last, whichever way
+    if (y == null) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * dir;
+  });
+}
+
+/** Move one holding to another place in your own order; returns the new order (ids). */
+export function moveHolding(ids, id, beforeId) {
+  const out = ids.filter((x) => x !== id);
+  const at = beforeId ? out.indexOf(beforeId) : -1;
+  out.splice(at < 0 ? out.length : at, 0, id);
+  return out;
+}
+
+/** Snapshot from parsed CSV rows. */
+export function buildSnapshot(rows, { takenAt = new Date(), rates = {} } = {}) {
+  const clean = {};
+  for (const k of Object.keys(CURRENCIES)) if (Number(rates[k]) > 0) clean[k] = Number(rates[k]);
+  return {
+    taken_at: takenAt.toISOString(), source: "meso.watch", rates: clean,
+    items: rows.map((r) => ({
+      name: r.item, typical: r.typical, change_24h: r.change_24h, trend_7d: r.trend_7d, sales: r.sales, volume: r.volume,
+      rate: r.rate, nx_price: r.nx_price, on_sale: r.on_sale,
+    })),
+  };
+}

@@ -1,0 +1,42 @@
+/* MSClassic Cash Portfolio: only what is specific to this app. Everything else comes from /shared/design. */
+:root { --frame-max: 1560px; }
+
+main { margin-top: var(--space-4); }
+.view { display: none; }
+.view.is-active { display: flex; }
+.view.stack { flex-direction: column; gap: var(--space-4); }
+
+/* item name with its icon */
+.item-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: inherit; text-decoration: none; }
+.item-icon { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; flex: 0 0 auto; }
+.item-icon--none { display: inline-grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: var(--text-xs); }
+
+/* tables */
+.pf-table { --table-min: 1340px; }
+.data-table.mk table { --table-min: 980px; }
+.crate-table { --table-min: 1100px; }
+.data-table td.num, .data-table th.num { text-align: right; }
+.data-table th.num .tt-sort { margin-left: auto; }
+.data-table tr[draggable="true"]:hover > td { background: var(--panel-2); }
+.input--num { width: 100%; text-align: right; }
+.c-drag { text-align: center; }
+.tree-table input[type="date"] { width: 100%; }
+
+/* market: list and its drop target side by side */
+.market-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-4); align-items: start; }
+.market-aside { position: sticky; top: var(--space-3); }
+@media (max-width: 1000px) { .market-layout { grid-template-columns: 1fr; } .market-aside { position: static; } }
+.mini-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.mini-list li { display: flex; align-items: center; gap: var(--space-2); }
+.mini-list .item-icon { width: 24px; height: 24px; }
+
+.empty-state { padding: var(--space-5); text-align: center; border: 2px dashed var(--border); }
+.add-form { min-width: min(560px, 80vw); }
+.add-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+
+/* crate panels */
+.panel__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+/* chart series */
+.s-worth { --c: var(--accent); }
+.s-paid { --c: var(--muted); }

@@ -1,0 +1,592 @@
+// MSClassic Cash Portfolio: page wiring. Logic lives in core.js (pure, tested); shared UI comes from /shared/.
+import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
+import { esc } from "/shared/js/kit.mjs";
+import { initTooltips } from "/shared/js/tooltip.mjs";
+import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
+import { ask } from "/shared/js/dialog.mjs";
+import { treeTableHtml } from "/shared/js/tree-table.mjs";
+import { renderSeriesChart } from "/shared/js/chart.mjs";
+import { initReorder, initDropZone, dragSource } from "/shared/js/drag.mjs";
+import { readCashCsv } from "./csv.js";
+import {
+  CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries,
+  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate,
+} from "./core.js";
+
+const $ = (id) => document.getElementById(id);
+const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
+const ITEM_TYPE = "application/x-cash-item";
+
+const state = {
+  catalog: null, snapshots: [], holdings: [], settings: { currency: "USD", nx_per_usd: 1000 },
+  sort: { column: null, dir: 1 }, group: true, open: new Set(), pfFilter: "",
+  mkSort: { column: "price", dir: -1 }, mkFilter: "", mkCrate: "all", hist: "meso", crateSort: { column: "ev", dir: -1 },
+};
+
+// ---------- formatting ----------
+const meso = (n) => {
+  if (n == null || Number.isNaN(n)) return "—";
+  const a = Math.abs(n);
+  const s = a >= 1e9 ? `${(n / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : a >= 1e4 ? `${(n / 1e3).toFixed(1)}K` : Math.round(n).toLocaleString("en-US");
+  return s.replace(/\.0+([KMB])$/, "$1").replace(/(\.\d*?)0+([KMB])$/, "$1$2");
+};
+const full = (n) => (n == null ? "" : `${Math.round(n).toLocaleString("en-US")} meso`);
+const money = (n, cur = state.settings.currency) => (n == null ? "—" : `${n < 0 ? "−" : ""}${CURRENCIES[cur]}${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const pct = (x, d = 1) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(d)}%`);
+const tone = (x) => (x == null || x === 0 ? "" : x > 0 ? "is-up" : "is-down");
+const signed = (n, f) => (n == null ? "—" : `${n > 0 ? "+" : n < 0 ? "−" : ""}${f(Math.abs(n))}`);
+const today = () => new Date().toISOString().slice(0, 10);
+const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** "Wednesday, October 21 (Start of Grand Launch) - Wednesday, November 4 7:59 AM" -> "Oct 21 – Nov 4" (full text in the tooltip) */
+const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-Za-z]+day,\s*/, "").replace(/\s*\(.*?\)/g, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M/i, "").replace(/,\s*\d{4}/, "")
+  .replace(/^([A-Z][a-z]{2})[a-z]*/, "$1")).join(" – ");
+const iconImg = (item, size = 32) => (item?.icon
+  ? `<img class="item-icon" src="${esc(item.icon)}" alt="" width="${size}" height="${size}" loading="lazy">`
+  : `<span class="item-icon item-icon--none" aria-hidden="true">?</span>`);
+
+// ---------- server ----------
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: HEAD, body: JSON.stringify(body) } : { headers: HEAD });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `Server answered ${r.status}`);
+  return data;
+}
+const savePortfolio = () => api("/api/portfolio", { holdings: state.holdings });
+const saveSettings = () => api("/api/settings", state.settings);
+
+async function load() {
+  const [catalog, s] = await Promise.all([fetch("data/catalog.json").then((r) => r.json()), api("/api/state")]);
+  state.catalog = catalog;
+  state.snapshots = s.snapshots;
+  state.holdings = s.holdings.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  Object.assign(state.settings, s.settings || {});
+  state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
+}
+
+// ---------- shared bits ----------
+function itemByName(name) { return state.catalog.items.find((i) => i.name === name); }
+function crateText(c) { return crateLabel(c); }
+const cur = () => state.settings.currency;
+const nxPer = () => (cur() === "EUR" ? state.settings.nx_per_eur || eurNxFromUsd() : state.settings.nx_per_usd || 1000);
+function eurNxFromUsd() {
+  // without your own NX-per-euro figure, use the dollar figure and your two meso rates
+  const u = newestRate(state.snapshots, "USD"), e = newestRate(state.snapshots, "EUR");
+  return u && e ? (state.settings.nx_per_usd || 1000) * (e.rate / u.rate) : null;
+}
+
+function renderInfo() {
+  const last = state.snapshots[state.snapshots.length - 1];
+  const prices = latestPrices(state.snapshots);
+  $("last-import").textContent = last
+    ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (meso.watch)`
+    : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
+  const r = newestRate(state.snapshots, cur());
+  $("rate-text").textContent = r
+    ? `${CURRENCIES[cur()]}1 = ${meso(r.rate)} meso (set ${when(r.taken_at)})`
+    : `No ${cur()} rate yet: set one to see real money.`;
+  $("rate-btn").hidden = !last;
+}
+
+// ---------- portfolio ----------
+const PF_COLS = [
+  { key: "name", label: "Item", width: "270px", tip: "The item. Drag a row by its handle to set your own order." },
+  { key: "crate", label: "Crate", width: "150px", tip: "The crate it comes from." },
+  { key: "qty", label: "Amount", width: "84px", cls: "num", tip: "How many you have." },
+  { key: "cost", label: "Paid each", width: "130px", cls: "num", tip: "What you paid for one, in meso (edit it; 9.5M and 250K work), with the total below." },
+  { key: "bought", label: "Bought on", width: "136px", tip: "The date you bought it; it picks the money rate for what you paid." },
+  { key: "price", label: "Price now", width: "100px", cls: "num", tip: "The typical market price now, each." },
+  { key: "value", label: "Worth", width: "100px", cls: "num", tip: "Price now × amount." },
+  { key: "pl", label: "Gain", width: "110px", cls: "num", tip: "Worth minus what you paid, in meso and percent." },
+  { key: "valueFx", label: "Worth $", width: "96px", cls: "num", tip: "Worth in real money at the newest rate." },
+  { key: "plFx", label: "Real gain", width: "116px", cls: "num", tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
+  { key: "actions", label: "", width: "48px", cls: "c-act", tip: "" },
+];
+
+function pfRows() {
+  let rows = valueRows(state.holdings, state.catalog, state.snapshots, cur());
+  const q = state.pfFilter.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => r.item.name.toLowerCase().includes(q) || crateText(r.crate).toLowerCase().includes(q) || (r.h.note || "").toLowerCase().includes(q));
+  return state.sort.column ? sortHoldingRows(rows, state.sort.column, state.sort.dir) : sortHoldingRows(rows, "order", 1);
+}
+
+function renderSummary() {
+  const rows = valueRows(state.holdings, state.catalog, state.snapshots, cur());
+  const t = totals(rows);
+  const r = newestRate(state.snapshots, cur());
+  const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
+  const oldest = rows.filter((x) => x.buyRate).sort((a, b) => a.buyRate.taken_at.localeCompare(b.buyRate.taken_at))[0];
+  const stat = (label, value, note = "", cls = "", tip = "") => `<div class="stat"${tip ? ` title="${esc(tip)}"` : ""}><div class="stat__label">${esc(label)}</div><div class="stat__value ${cls}">${value}</div>${note ? `<div class="stat__note">${note}</div>` : ""}</div>`;
+  $("summary").innerHTML = [
+    stat("Worth now", esc(meso(t.value)), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
+    stat("Paid", esc(meso(t.cost)), "what you entered", "", full(t.cost)),
+    stat("Gain in meso", esc(signed(t.pl, meso)), esc(pct(t.plPct)), tone(t.pl), full(t.pl)),
+    stat(`Worth in ${cur()}`, esc(money(t.valueFx)), r ? `at ${CURRENCIES[cur()]}1 = ${esc(meso(r.rate))} meso` : "set a money rate"),
+    stat("Real gain", esc(money(t.plFx)), t.costFx ? esc(pct(t.plFx / t.costFx)) : "needs a rate at buy time", tone(t.plFx),
+      "Real money now minus what you paid in real money then."),
+    stat("Meso vs money", infl == null ? "—" : esc(pct(infl)), oldest ? `since ${esc(oldest.buyRate.taken_at.slice(0, 10))}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
+      infl > 0 ? "is-down" : infl < 0 ? "is-up" : "", "How many more meso one unit of money buys now than at your oldest purchase."),
+  ].join("");
+}
+
+function pfCell(c, r) {
+  const h = r.h;
+  switch (c.key) {
+    case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<div><div class="strong">${esc(r.item.name)}</div>${h.note ? `<div class="small muted clamp-2" title="${esc(h.note)}">${esc(h.note)}</div>` : ""}</div></div>`;
+    case "crate": return `<span class="small">${esc(crateText(r.crate))}</span>`;
+    case "qty": return `<input class="input input--num" type="number" min="0" step="1" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">`;
+    case "cost": return `<input class="input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K."><div class="small muted">${r.cost != null && r.qty !== 1 ? `${esc(meso(r.cost))} total` : ""}</div>`;
+    case "bought": return `<input class="input" type="date" value="${esc(h.bought_at || "")}" data-edit="bought_at" data-id="${esc(h.id)}" aria-label="Bought on">`;
+    case "price": return `<span title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>${r.change_24h ? `<div class="small ${tone(r.change_24h)}">${esc(pct(r.change_24h / 100, 0))} 24h</div>` : ""}`;
+    case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
+    case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span><div class="small ${tone(r.pl)}">${esc(pct(r.plPct))}</div>`;
+    case "valueFx": return esc(money(r.valueFx));
+    case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}">${esc(money(r.plFx))}</span>${r.inflation ? `<div class="small muted" title="Meso per ${cur()} changed this much since you bought">meso ${esc(pct(r.inflation, 0))}</div>` : ""}`;
+    case "actions": return `<button class="icon-btn" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your portfolio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg></button>`;
+    default: return "";
+  }
+}
+
+function groupCell(c, node, { open }) {
+  const t = node.totals;
+  switch (c.key) {
+    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}<span class="tt-name">${esc(node.name)}</span></button>`;
+    case "crate": return `<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
+    case "qty": return `<span class="strong">${t.qty}</span>`;
+    case "cost": return esc(meso(t.cost));
+    case "value": return `<span class="strong" title="${esc(full(t.value))}">${esc(meso(t.value))}</span>`;
+    case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span><div class="small ${tone(t.pl)}">${esc(pct(t.plPct))}</div>`;
+    case "valueFx": return esc(money(t.valueFx));
+    case "plFx": return t.plFx == null ? "—" : `<span class="${tone(t.plFx)}">${esc(money(t.plFx))}</span>`;
+    default: return "";
+  }
+}
+
+function renderPortfolio() {
+  renderSummary();
+  const rows = pfRows();
+  const host = $("pf-table");
+  if (!state.holdings.length) {
+    host.innerHTML = `<div class="empty-state"><p class="strong">Your portfolio is empty.</p><p class="small muted">Press Add item, or go to Market and drag items here (or press + on a row).</p></div>`;
+    return;
+  }
+  if (!rows.length) { host.innerHTML = `<p class="empty">Nothing matches “${esc(state.pfFilter)}”.</p>`; return; }
+  const cols = PF_COLS.map((c) => (c.key === "valueFx" ? { ...c, label: `Worth ${CURRENCIES[cur()]}` } : c));
+  const leaf = (r) => ({ kind: "item", id: r.h.id, item: { ...r, key: r.h.id } });
+  const tree = state.group
+    ? byCrate(rows).map((g) => ({ kind: "group", id: g.key, name: crateText(g.crate), totals: g.totals, children: g.rows.map(leaf) }))
+    : rows.map(leaf);
+  host.innerHTML = treeTableHtml({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Your items" });
+  host.querySelector("table").classList.add("pf-table");
+  // only your own order can be dragged (a sorted list has no place to drop into)
+  host.querySelectorAll("tr.tt-row--item").forEach((tr) => { tr.draggable = !state.sort.column; tr.tabIndex = 0; });
+  $("pf-hint").hidden = false;
+}
+
+function setHolding(id, field, raw) {
+  const h = state.holdings.find((x) => x.id === id);
+  if (!h) return;
+  if (field === "qty") h.qty = Math.max(0, Math.round(Number(raw) || 0));
+  else if (field === "buy_price") h.buy_price = parseMeso(raw);
+  else if (field === "bought_at") h.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
+  savePortfolio().catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
+  renderPortfolio();
+  renderMini();
+}
+
+/** "9.5M", "250k", "1,200,000" -> meso; "" -> null */
+export function parseMeso(raw) {
+  const s = String(raw ?? "").trim().replace(/,/g, "").replace(/\s*meso$/i, "");
+  if (!s) return null;
+  const m = s.match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/i);
+  if (!m) return null;
+  return Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1));
+}
+
+function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crate = null, note = "" }) {
+  const order = state.holdings.reduce((m, h) => Math.max(m, h.order ?? 0), -1) + 1;
+  const id = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  state.holdings.push({ id, name, qty, buy_price, bought_at, crate: crate || cratesOf(state.catalog, name)[0]?.id || null, note, order });
+  return id;
+}
+
+async function addDialog(preset = "") {
+  const prices = latestPrices(state.snapshots);
+  const options = state.catalog.items.map((i) => `<option value="${esc(i.name)}"></option>`).join("");
+  const ok = await ask({
+    title: "Add an item",
+    ok: "Add",
+    html: `<div class="stack add-form">
+      <label class="field"><span class="field__label">Item</span>
+        <input class="input" name="name" list="all-items" value="${esc(preset)}" placeholder="Type to search" autocomplete="off" required></label>
+      <datalist id="all-items">${options}</datalist>
+      <div class="add-form__row">
+        <label class="field"><span class="field__label">Amount</span><input class="input" name="qty" type="number" min="1" step="1" value="1"></label>
+        <label class="field"><span class="field__label">Paid each (meso)</span><input class="input" name="paid" placeholder="e.g. 9.5M" inputmode="numeric"></label>
+        <label class="field"><span class="field__label">Bought on</span><input class="input" name="date" type="date" value="${today()}"></label>
+      </div>
+      <label class="field"><span class="field__label">Crate</span><select class="select" name="crate"><option value="">Found from the item</option>${state.catalog.crates.map((c) => `<option value="${esc(c.id)}">${esc(crateText(c))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field__label">Note</span><input class="input" name="note" placeholder="Optional"></label>
+      <p class="small muted" id="add-price">Leave “Paid” empty to use today's price.</p>
+    </div>`,
+  });
+  const d = document.querySelector("dialog.ask");
+  if (!ok) return;
+  const v = (n) => d.querySelector(`[name=${n}]`).value;
+  const name = v("name").trim();
+  const item = state.catalog.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
+  if (!item) { toast(`“${name}” is not in the item list. Pick a name from the suggestions.`, { tone: "warn" }); return; }
+  const paid = parseMeso(v("paid"));
+  addHolding({ name: item.name, qty: Math.max(1, Math.round(Number(v("qty")) || 1)), buy_price: paid ?? prices.get(item.name)?.typical ?? null, bought_at: v("date") || today(), crate: v("crate") || null, note: v("note").trim() });
+  await savePortfolio();
+  toast(`${item.name} added.`, { tone: "good" });
+  renderAll();
+}
+
+async function quickAdd(name) {
+  const p = latestPrices(state.snapshots).get(name);
+  addHolding({ name, buy_price: p?.typical ?? null });
+  await savePortfolio();
+  toast(`${name} added at today's price${p ? ` (${meso(p.typical)})` : ""}. Change the amount or price in Portfolio.`, { tone: "good" });
+  renderAll();
+}
+
+// ---------- market ----------
+const MK_COLS = [
+  { key: "add", label: "", width: "48px", sort: false },
+  { key: "name", label: "Item", width: "280px", tip: "Item name." },
+  { key: "crate", label: "Crate", width: "200px", tip: "Where it comes from, with its drop rate." },
+  { key: "price", label: "Price", width: "110px", cls: "num", tip: "Typical market price." },
+  { key: "change", label: "24h", width: "80px", cls: "num", tip: "Price change in the last 24 hours." },
+  { key: "trend", label: "7 days", width: "90px", cls: "num", tip: "Price trend over 7 days." },
+  { key: "sales", label: "Sales", width: "80px", cls: "num", tip: "Sales meso.watch counted: a low count means a less reliable price." },
+  { key: "owned", label: "You own", width: "90px", cls: "num", tip: "How many you have." },
+];
+
+function marketRows() {
+  const prices = latestPrices(state.snapshots);
+  const owned = new Map();
+  for (const h of state.holdings) owned.set(h.name, (owned.get(h.name) || 0) + (Number(h.qty) || 0));
+  return state.catalog.items.map((i) => {
+    const p = prices.get(i.name);
+    const crates = i.crates.map((id) => state.catalog.crates.find((c) => c.id === id)).filter(Boolean);
+    const rate = crates.length ? crates[0].items.find((x) => x.name === i.name)?.rate ?? null : null;
+    return { i, p, crates, rate, price: p?.typical ?? null, change: p?.change_24h ?? null, trend: p?.trend_7d ?? null, sales: p?.sales ?? null, owned: owned.get(i.name) || 0 };
+  });
+}
+
+function renderMarket() {
+  let rows = marketRows();
+  const q = state.mkFilter.trim().toLowerCase();
+  if (q) rows = rows.filter((r) => r.i.name.toLowerCase().includes(q));
+  if (state.mkCrate === "shop") rows = rows.filter((r) => !r.crates.length);
+  else if (state.mkCrate !== "all") rows = rows.filter((r) => r.i.crates.includes(state.mkCrate));
+  const { column, dir } = state.mkSort;
+  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned }[column];
+  if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  $("mk-count").textContent = `${rows.length} items`;
+  const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
+  const body = rows.map((r) => `<tr data-item="${esc(r.i.name)}" draggable="true" title="Drag to Add to portfolio">
+      <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(r.i.name)}" aria-label="Add ${esc(r.i.name)}" title="Add one at today's price">+</button></td>
+      <td><div class="item-cell">${iconImg(r.i)}<span class="strong">${esc(r.i.name)}</span></div></td>
+      <td class="small">${r.crates.length ? r.crates.map((c) => esc(crateText(c))).join("<br>") + (r.rate != null ? ` <span class="muted">· ${r.rate}%</span>` : "") : r.i.nx_price ? `Cash Shop · ${r.i.nx_price.toLocaleString("en-US")} NX` : `<span class="muted">${r.i.on_sale === false ? "Not on sale" : "—"}</span>`}</td>
+      <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
+      <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
+      <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
+      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
+      <td class="num">${r.owned || ""}</td></tr>`).join("");
+  $("mk-table").innerHTML = rows.length
+    ? `<div class="data-table mk"><table class="sort-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+    : `<p class="empty">No items match.</p>`;
+}
+
+function renderMini() {
+  const rows = valueRows(state.holdings, state.catalog, state.snapshots, cur());
+  const t = totals(rows);
+  $("mini").innerHTML = state.holdings.length
+    ? `<p><span class="strong">${t.qty}</span> items · worth <span class="strong">${esc(meso(t.value))}</span>${t.valueFx != null ? ` · ${esc(money(t.valueFx))}` : ""}</p>
+       <ul class="mini-list">${rows.slice(-6).reverse().map((r) => `<li>${iconImg(r.item, 24)}<span>${esc(r.item.name)}</span><span class="muted">×${r.qty}</span></li>`).join("")}</ul>`
+    : `<p class="muted">Nothing yet.</p>`;
+}
+
+function renderCrateFilter() {
+  $("mk-crate").innerHTML = `<option value="all">All crates and shop items</option>`
+    + state.catalog.crates.map((c) => `<option value="${esc(c.id)}">${esc(crateText(c))}</option>`).join("")
+    + `<option value="shop">Cash Shop (not from a crate)</option>`;
+  $("mk-crate").value = state.mkCrate;
+}
+
+// ---------- crates ----------
+function crateMoney(stats) {
+  // the crate's price in money, and in meso at your rate, so its worth can be compared with what it costs
+  const r = newestRate(state.snapshots, cur());
+  const c = stats.crate;
+  const price = c.price_unit === "NX" && c.price_nx && nxPer() ? c.price_nx / nxPer() : null;
+  return { price, mesoCost: price != null && r ? price * r.rate : null, evFx: stats.ev != null && r ? stats.ev / r.rate : null };
+}
+
+function renderCrates() {
+  const all = crateStats(state.catalog, state.snapshots, state.holdings);
+  const rows = all.map((s) => ({ s, m: crateMoney(s) }));
+  const { column, dir } = state.crateSort;
+  const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => x.s.perNx, coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
+  if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  const cols = [["name", "Crate"], ["items", "Items"], ["ev", "Worth of one"], ["perNx", "Meso per NX"], ["value", `Worth vs price (${cur()})`], ["coverage", "Priced"], ["top", "Best item"], ["owned", "You own"]];
+  const head = cols.map(([k, l]) => `<th class="${k === "name" ? "" : "num"}" style="width:${{ name: "330px", top: "220px" }[k] || "auto"}" aria-sort="${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-crsort="${k}" title="Sort by ${esc(l)}">${esc(l)}</button></th>`).join("");
+  const body = rows.map(({ s, m }) => {
+    const c = s.crate;
+    const ratio = m.evFx != null && m.price ? m.evFx / m.price : null;
+    return `<tr>
+      <td><a class="item-cell" href="#crate-${esc(c.id)}">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="32" height="32">` : ""}<span><span class="strong">${esc(crateText(c))}</span><br><span class="small muted" title="${esc(c.window ? `UTC: ${c.window}` : "")}">${esc(c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : "")}${c.window ? ` · ${esc(shortWindow(c.window))}` : ""}</span></span></a></td>
+      <td class="num">${s.items.length}</td>
+      <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${esc(meso(s.ev))}</td>
+      <td class="num" title="Worth of one ÷ its NX price">${s.perNx == null ? "—" : esc(meso(s.perNx))}</td>
+      <td class="num" title="${m.price != null ? `One crate costs ${money(m.price)} at ${Math.round(nxPer())} NX per ${cur()}` : "Needs a money rate"}">${m.evFx == null ? "—" : `${esc(money(m.evFx))} <span class="muted">/ ${esc(money(m.price))}</span>${ratio != null ? `<div class="small ${ratio >= 1 ? "is-up" : "is-down"}">${esc(pct(ratio - 1, 0))}</div>` : ""}`}</td>
+      <td class="num" title="Share of the drop chance that has a market price">${Math.round(s.coverage * 100)}%</td>
+      <td class="small">${s.top ? `${esc(s.top.name)}<br><span class="muted">${esc(meso(s.top.price))} · ${s.top.rate}%</span>` : "—"}</td>
+      <td class="num">${s.owned ? `${s.owned}<div class="small muted">${esc(meso(s.ownedValue))}</div>` : ""}</td></tr>`;
+  }).join("");
+  $("crate-table").innerHTML = `<div class="data-table"><table class="sort-table crate-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  $("crate-note").textContent = `Worth of one = Σ rate × price over priced items. Money uses ${Math.round(nxPer() || 1000)} NX per ${cur()}${state.settings.nx_per_usd === 1000 ? " (Nexon's list price)" : ""}.`;
+
+  $("crate-panels").innerHTML = all.map((s) => {
+    const c = s.crate;
+    const m = crateMoney(s);
+    const better = m.mesoCost != null ? chanceAtLeast(s, m.mesoCost) : null;
+    const items = [...s.items].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+    return `<details class="tile-surface panel" id="crate-${esc(c.id)}">
+      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="28" height="28">` : ""}<span class="strong">${esc(crateText(c))}</span>
+        <span class="small muted">${s.items.length} items · worth ${esc(meso(s.ev))}${better != null ? ` · ${esc(pct(better, 0).replace("+", ""))} chance of more than its price` : ""}</span></div>
+        <div class="panel__tools"><a class="small" href="${esc(c.rates_url || c.source_url)}" target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a></div></summary>
+      <div class="tile__body">
+        <div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Rate</th><th class="num">Price</th><th class="num">Rate × price</th><th class="num">Sales</th><th class="num">You own</th><th></th></tr></thead><tbody>
+        ${items.map((i) => {
+          const it = itemByName(i.name);
+          return `<tr data-item="${esc(i.name)}" draggable="true"><td><div class="item-cell">${iconImg(it)}<span>${esc(i.name)}</span></div></td>
+            <td class="num" title="${esc(i.rate_source === "nexon" ? "Nexon's published rate" : "meso.watch's rate: Nexon no longer publishes this edition's rates")}">${i.rate == null ? "—" : `${i.rate}%`}${i.rate_source === "meso.watch" ? " <span class='muted'>*</span>" : ""}</td>
+            <td class="num">${esc(meso(i.price))}</td>
+            <td class="num">${i.price != null && i.rate != null ? esc(meso((i.price * i.rate) / 100)) : "—"}</td>
+            <td class="num">${i.sales ?? "—"}</td><td class="num">${i.owned || ""}</td>
+            <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(i.name)}" aria-label="Add ${esc(i.name)}" title="Add one at today's price">+</button></td></tr>`;
+        }).join("")}</tbody></table></div>
+        ${items.some((i) => i.rate_source === "meso.watch") ? `<p class="small muted">* Rate from meso.watch: Nexon's rate post now shows the newest edition only.</p>` : ""}
+      </div></details>`;
+  }).join("");
+}
+
+// ---------- history ----------
+function renderHistory() {
+  const series = portfolioSeries(state.holdings, state.snapshots, cur());
+  const moneyMode = state.hist === "money";
+  const pts = series.filter((p) => (moneyMode ? p.valueFx != null : true));
+  renderSeriesChart($("chart"), [
+    { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: pts.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value })) },
+    ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: pts.map((p) => ({ t: p.t, y: p.cost })) }]),
+  ], { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, empty: moneyMode ? "Set a money rate on your imports to see this." : "Add items and import a CSV to start a history." });
+  $("imports").innerHTML = state.snapshots.length
+    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$1 =</th><th class="num">€1 =</th><th></th></tr></thead><tbody>
+      ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>
+        <td class="num">${s.rates?.USD ? `${esc(meso(s.rates.USD))} meso` : "—"}</td><td class="num">${s.rates?.EUR ? `${esc(meso(s.rates.EUR))} meso` : "—"}</td>
+        <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate="${esc(s.taken_at)}" title="Set this import's money rates">Rates</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-del-import="${esc(s.taken_at)}" title="Delete this import (asks first)">Delete</button></td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="empty">No imports yet.</p>`;
+}
+
+// ---------- money rates ----------
+async function rateDialog(taken_at, { title = "Money rate", isImport = false } = {}) {
+  const snap = state.snapshots.find((s) => s.taken_at === taken_at);
+  const last = newestRate(state.snapshots, "USD"), lastE = newestRate(state.snapshots, "EUR");
+  const v = (n) => (n ? meso(n) : "");
+  const ok = await ask({
+    title,
+    ok: "Save",
+    cancel: isImport ? "Skip" : "Cancel",
+    text: "How many meso does one dollar or one euro buy right now? Leave a box empty if you don't know. You can change it later under History.",
+    html: `<div class="add-form__row">
+      <label class="field"><span class="field__label">Meso for $1</span><input class="input" name="usd" value="${esc(v(snap?.rates?.USD || last?.rate))}" placeholder="e.g. 12M"></label>
+      <label class="field"><span class="field__label">Meso for €1</span><input class="input" name="eur" value="${esc(v(snap?.rates?.EUR || lastE?.rate))}" placeholder="e.g. 13M"></label></div>`,
+    note: "Use the rate you see where people sell meso for money. It values what you paid and what your items are worth in real money, so you can see whether meso inflation ate a gain.",
+  });
+  if (!ok) return null;
+  const d = document.querySelector("dialog.ask");
+  return { USD: parseMeso(d.querySelector("[name=usd]").value), EUR: parseMeso(d.querySelector("[name=eur]").value) };
+}
+
+async function setRates(taken_at) {
+  const rates = await rateDialog(taken_at);
+  if (!rates) return;
+  await api("/api/rates", { taken_at, rates });
+  state.snapshots.find((s) => s.taken_at === taken_at).rates = Object.fromEntries(Object.entries(rates).filter(([, x]) => x > 0));
+  toast("Money rate saved.", { tone: "good" });
+  renderAll();
+}
+
+// ---------- import ----------
+async function importFile(file) {
+  const text = await file.text();
+  let rows;
+  try { rows = readCashCsv(text).rows; } catch (e) { toast(e.message, { tone: "bad" }); return; }
+  const known = new Set(state.catalog.items.map((i) => i.name));
+  const unknown = rows.filter((r) => !known.has(r.item)).length;
+  const snapshot = buildSnapshot(rows, { takenAt: new Date() });
+  const rates = await rateDialog(null, { title: "Money rate for this import", isImport: true });
+  if (rates) snapshot.rates = buildSnapshot([], { rates }).rates;
+  await api("/api/import", { snapshot, csv: text });
+  state.snapshots.push(snapshot);
+  toast(`Imported ${rows.length} prices${unknown ? ` (${unknown} items are new to the catalog: run npm run catalog to add their icons)` : ""}.`, { tone: "good" });
+  renderAll();
+}
+
+// ---------- wiring ----------
+function setView(view) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
+}
+
+function renderAll() {
+  renderInfo();
+  renderPortfolio();
+  renderMarket();
+  renderMini();
+  renderCrates();
+  renderHistory();
+}
+
+function bind() {
+  initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
+  initTabs($("tabs"), setView);
+  initTooltips();
+  initFeedback();
+  initPanels("cash-panels");
+
+  $("csv").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (f) await importFile(f).catch((err) => toast(`Import failed: ${err.message}`, { tone: "bad" }));
+  });
+  $("rate-btn").addEventListener("click", () => { const last = state.snapshots[state.snapshots.length - 1]; if (last) setRates(last.taken_at); });
+  document.querySelectorAll(".cur-btn").forEach((b) => b.addEventListener("click", () => {
+    state.settings.currency = b.dataset.cur;
+    document.querySelectorAll(".cur-btn").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    saveSettings().catch(() => {});
+    renderAll();
+  }));
+  document.querySelectorAll(".hist-btn").forEach((b) => b.addEventListener("click", () => {
+    state.hist = b.dataset.hist;
+    document.querySelectorAll(".hist-btn").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    renderHistory();
+  }));
+
+  // portfolio
+  $("pf-search").addEventListener("input", (e) => { state.pfFilter = e.target.value; renderPortfolio(); });
+  $("group-btn").addEventListener("click", (e) => { state.group = !state.group; e.currentTarget.setAttribute("aria-pressed", String(state.group)); renderPortfolio(); });
+  $("add-btn").addEventListener("click", () => addDialog());
+  const pf = $("pf-table");
+  pf.addEventListener("click", async (e) => {
+    const s = e.target.closest("[data-sort]");
+    if (s) {
+      const k = s.dataset.sort;
+      if (k === "order" || k === "actions") return;
+      // ascending → descending → your own order
+      if (state.sort.column !== k) state.sort = { column: k, dir: k === "name" || k === "crate" || k === "bought" ? 1 : -1 };
+      else if (state.sort.dir === (k === "name" || k === "crate" || k === "bought" ? 1 : -1)) state.sort.dir *= -1;
+      else state.sort = { column: null, dir: 1 };
+      renderPortfolio();
+      return;
+    }
+    const t = e.target.closest("[data-toggle-node]");
+    if (t) { const id = t.dataset.toggleNode; state.open.has(id) ? state.open.delete(id) : state.open.add(id); renderPortfolio(); return; }
+    const rm = e.target.closest("[data-remove]");
+    if (rm) {
+      const h = state.holdings.find((x) => x.id === rm.dataset.remove);
+      if (!(await ask({ title: `Remove ${h.name}?`, text: `${h.qty} × ${h.name} leaves your portfolio.`, ok: "Remove", tone: "danger" }))) return;
+      state.holdings = state.holdings.filter((x) => x !== h);
+      await savePortfolio();
+      toast(`${h.name} removed.`, { tone: "good", action: { label: "Undo", run: async () => { state.holdings.push(h); state.holdings.sort((a, b) => a.order - b.order); await savePortfolio(); renderAll(); } } });
+      renderAll();
+    }
+  });
+  pf.addEventListener("change", (e) => { const i = e.target.closest("[data-edit]"); if (i) setHolding(i.dataset.id, i.dataset.edit, i.value); });
+  initReorder(pf, {
+    row: "tr.tt-row--item", key: "key", enabled: () => !state.sort.column,
+    onMove: async (id, beforeId) => {
+      const order = moveHolding(state.holdings.sort((a, b) => a.order - b.order).map((h) => h.id), id, beforeId);
+      order.forEach((hid, i) => { state.holdings.find((h) => h.id === hid).order = i; });
+      // dropping into another crate's group moves it to that crate when the item is in both
+      await savePortfolio();
+      renderPortfolio();
+    },
+  });
+
+  // market and crates: + buttons, drag to the drop zone
+  for (const host of [$("mk-table"), $("crate-panels")]) {
+    host.addEventListener("click", (e) => { const a = e.target.closest("[data-add]"); if (a) { e.preventDefault(); quickAdd(a.dataset.add); } });
+    host.addEventListener("dragstart", (e) => {
+      const tr = e.target.closest("tr[data-item]");
+      if (!tr) return;
+      e.dataTransfer.setData(ITEM_TYPE, tr.dataset.item);
+      e.dataTransfer.setData("text/plain", tr.dataset.item);
+      e.dataTransfer.effectAllowed = "copy";
+      tr.classList.add("is-dragging");
+    });
+    host.addEventListener("dragend", (e) => e.target.closest?.("tr")?.classList.remove("is-dragging"));
+  }
+  initDropZone($("drop"), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
+  // the Portfolio tab and table accept drops too
+  initDropZone(document.querySelector('[data-view="portfolio"]'), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
+  initDropZone(pf, { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
+  $("mk-search").addEventListener("input", (e) => { state.mkFilter = e.target.value; renderMarket(); });
+  $("mk-crate").addEventListener("change", (e) => { state.mkCrate = e.target.value; renderMarket(); });
+  $("mk-table").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-mksort]");
+    if (!s) return;
+    const k = s.dataset.mksort;
+    state.mkSort = state.mkSort.column === k ? { column: k, dir: -state.mkSort.dir } : { column: k, dir: k === "name" || k === "crate" ? 1 : -1 };
+    renderMarket();
+  });
+  $("crate-table").addEventListener("click", (e) => {
+    const s = e.target.closest("[data-crsort]");
+    if (s) {
+      const k = s.dataset.crsort;
+      state.crateSort = state.crateSort.column === k ? { column: k, dir: -state.crateSort.dir } : { column: k, dir: k === "name" ? 1 : -1 };
+      renderCrates();
+      return;
+    }
+    const a = e.target.closest('a[href^="#crate-"]');
+    if (a) { const d = document.querySelector(a.getAttribute("href")); if (d) { d.open = true; } }
+  });
+
+  // history
+  $("imports").addEventListener("click", async (e) => {
+    const r = e.target.closest("[data-rate]");
+    if (r) return setRates(r.dataset.rate);
+    const d = e.target.closest("[data-del-import]");
+    if (d) {
+      if (!(await ask({ title: "Delete this import?", text: `The prices and money rate of ${when(d.dataset.delImport)} are removed. Your portfolio stays.`, ok: "Delete import", tone: "danger" }))) return;
+      await api("/api/delete-import", { taken_at: d.dataset.delImport });
+      state.snapshots = state.snapshots.filter((s) => s.taken_at !== d.dataset.delImport);
+      toast("Import deleted.", { tone: "good" });
+      renderAll();
+    }
+  });
+  $("export").addEventListener("click", (e) => {
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), holdings: state.holdings, snapshots: state.snapshots, settings: state.settings }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `cash-portfolio-${today()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    flash(e.currentTarget, "Downloaded");
+  });
+}
+
+(async () => {
+  bind();
+  try {
+    await load();
+    document.querySelectorAll(".cur-btn").forEach((x) => { const on = x.dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+    renderCrateFilter();
+    renderAll();
+  } catch (e) {
+    toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
+  }
+})();
