@@ -2,7 +2,7 @@
 import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
 import { esc } from "/shared/js/kit.mjs";
 import { trimImage } from "/shared/js/image.mjs";
-import { initCursor } from "/shared/js/cursor.mjs";
+import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
 import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
@@ -768,6 +768,7 @@ function bind() {
   }));
   $("add-date-pick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { setPref({ add_date: e.target.value }); syncAddDate(); } });
   initCursor({ theme: "maplestory" });
+  bindCursorSize(document.getElementById("cursor-size"), document.getElementById("cursor-size-out"));
   $("rank-tab").addEventListener("click", () => setView("ranking"));
   document.querySelectorAll(".win-tab[data-period]").forEach((b) => b.addEventListener("click", () => {
     state.rankPeriod = b.dataset.period;

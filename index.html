@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/shared/design/tokens.css">
 <link rel="stylesheet" href="/shared/design/layout.css">
 <link rel="stylesheet" href="/shared/design/components.css">
-<link rel="stylesheet" href="css/app.css?v=9">
+<link rel="stylesheet" href="css/app.css?v=10">
 </head>
 <body>
 <div class="frame">
@@ -24,26 +24,27 @@
 
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
       <button class="tab" data-view="history" type="button" role="tab" aria-selected="false" aria-label="History" title="History: your portfolio over your imports, and the money rate of each import">
-        <img class="tab-ico" src="/shared/design/icons/maplestory/paper-document.png" alt="">
+        History
       </button>
       <button class="tab is-active" data-view="inventory" type="button" role="tab" aria-selected="true" aria-label="Inventory" title="Inventory: what you own, what it is worth, and every cash item to add">
-        <img class="tab-ico" src="/shared/design/icons/maplestory/bag.png" alt="">
+        Inventory
       </button>
       <button class="tab" data-view="crates" type="button" role="tab" aria-selected="false" aria-label="Crates" title="Crates: contents, official rates and what one crate is worth">
-        <img class="tab-ico tab-ico--crate" src="assets/crates/founders.png" alt="">
+        Crates
       </button>
       <span class="tabs__divider" aria-hidden="true"></span>
       <button class="tab" id="rank-tab" data-view="ranking" type="button" role="tab" aria-selected="false" aria-label="Ranking" title="Ranking: every profile on this PC by % gain, meso gain and biggest inventory">
-        <img class="tab-ico" src="/shared/design/icons/maplestory/trophy.png" alt="">
+        Ranking
       </button>
     </nav>
 
     <div class="topbar__actions">
       <div class="seg" role="group" aria-label="Real money" title="Real money: off, US dollars or euros. Your rates stay saved when off.">
-        <button class="seg__btn cur-btn" data-cur="off" type="button" aria-pressed="false" title="Meso only: hide real money">Meso</button>
-        <button class="seg__btn cur-btn is-active" data-cur="USD" type="button" aria-pressed="true" title="Also show US dollars">$</button>
-        <button class="seg__btn cur-btn" data-cur="EUR" type="button" aria-pressed="false" title="Also show euros">€</button>
+        <button class="seg__btn cur-btn" data-cur="off" type="button" aria-pressed="false" title="Meso only: hide real money" aria-label="Meso only"><svg class="coin-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f2c14e" stroke="#9a6a12" stroke-width="1.5"/><circle cx="8" cy="8" r="3.6" fill="none" stroke="#9a6a12" stroke-width="1.2"/></svg></button>
+        <button class="seg__btn cur-btn is-active" data-cur="USD" type="button" aria-pressed="true" title="Also show US dollars" aria-label="US dollars">$</button>
+        <button class="seg__btn cur-btn" data-cur="EUR" type="button" aria-pressed="false" title="Also show euros" aria-label="Euros">€</button>
       </div>
+      <label class="cursor-size" title="Cursor size"><span class="small muted">Cursor</span><input id="cursor-size" type="range" min="1" max="3" step="1" aria-label="Cursor size"><output id="cursor-size-out" class="small"></output></label>
       <button id="theme-btn" class="icon-btn" type="button" aria-label="Switch to light mode"><span id="theme-icon" aria-hidden="true">☾</span></button>
       <label class="btn btn--primary" for="csv" title="Import a meso.watch Cash Shop CSV export">Import CSV</label>
       <input id="csv" type="file" accept=".csv,text/csv" hidden>
@@ -191,6 +192,6 @@
     <p class="small muted footer__note">Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Prices come from your imported CSV; money values use the rates you enter and are estimates.</p>
   </footer>
 </div>
-<script type="module" src="js/app.js?v=6"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>
