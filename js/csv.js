@@ -5,7 +5,7 @@
 //   ("350 NX350 NX") or "Not on sale nowNot on sale".
 // - Volume is the meso traded with the sales count glued on ("595.6M140 sales").
 // Pure: runs in the page, the build script and tests.
-import { parseCsv, parseNumber } from "../../../shared/js/csv.mjs";
+import { parseCsv, parseNumber } from "../../../../shared/js/csv.mjs";
 export { parseCsv, parseNumber };
 
 const CATEGORY = /\s*Cash Shop$/;

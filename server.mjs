@@ -7,12 +7,12 @@ import { createServer } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { send, readJson, serveFile, guard } from "../../shared/node/http.mjs";
-import { writeAtomic, readJsonFile } from "../../shared/node/files.mjs";
+import { send, readJson, serveFile, guard } from "../../../shared/node/http.mjs";
+import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
-const SHARED = resolve(ROOT, "..", "..", "shared");
-const DATA = join(ROOT, "data");
+const SHARED = resolve(ROOT, "..", "..", "..", "shared");
+const DATA = resolve(ROOT, "..", "..", "data", "cash-portfolio-market");
 const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "portfolio.json"), settings: join(DATA, "settings.json") };
 const PORT = Number(process.env.PORT) || 8766;
 const HEADER = "x-cash-app";
@@ -219,6 +219,7 @@ const server = createServer(async (req, res) => {
     if (blocked) return send(res, 403, { error: blocked });
     const url = new URL(req.url, `http://localhost:${PORT}`);
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
+    if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }
     if (url.pathname.startsWith("/shared/")) {
       const rel = decodeURIComponent(url.pathname.slice("/shared/".length));
       if (!/^(design|js)\//.test(rel)) return send(res, 403, "Forbidden", "text/plain; charset=utf-8");

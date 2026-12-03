@@ -10,7 +10,7 @@
 import { readFile, writeFile, readdir, mkdir, access } from "node:fs/promises";
 import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { progress, logPath } from "../../../shared/node/progress.mjs";
+import { progress, logPath } from "../../../../shared/node/progress.mjs";
 import { readCashCsv } from "../js/csv.js";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
