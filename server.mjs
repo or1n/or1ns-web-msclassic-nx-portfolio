@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { send, readJson, serveFile, guard } from "../../../shared/node/http.mjs";
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
+import { createBuildToken } from "../../../shared/node/build-token.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
@@ -163,7 +164,7 @@ async function api(req, res, url) {
     const body = await readJson(req);
     const s = body.snapshot;
     if (!s || !Array.isArray(s.items) || typeof s.taken_at !== "string") return send(res, 400, { error: "Bad snapshot" });
-    const snap = { taken_at: s.taken_at, source: "meso.watch", rates: cleanRates(s.rates), items: s.items.slice(0, 5000) };
+    const snap = { taken_at: s.taken_at, source: ["meso.watch", "cozy.markets"].includes(s.source) ? s.source : "meso.watch", rates: cleanRates(s.rates), items: s.items.slice(0, 5000) };
     const db = await readHistory();
     db.snapshots = db.snapshots.filter((x) => x.taken_at !== snap.taken_at).concat(snap).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
     await writeAtomic(FILES.history, JSON.stringify(db, null, 2) + "\n");
@@ -213,11 +214,13 @@ async function api(req, res, url) {
   return send(res, 404, { error: "Not found" });
 }
 
+const buildToken = createBuildToken([ROOT, SHARED]);
 const server = createServer(async (req, res) => {
   try {
     const blocked = guard(req, { port: PORT, header: HEADER });
     if (blocked) return send(res, 403, { error: blocked });
     const url = new URL(req.url, `http://localhost:${PORT}`);
+    if (url.pathname === "/__build") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify({ token: await buildToken() })); }
     if (url.pathname === "/__pid") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ pid: process.pid, name: "cash" })); }
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }

@@ -1,5 +1,8 @@
 // MSClassic Cash Portfolio: page wiring. Logic lives in core.js (pure, tested); shared UI comes from /shared/.
 import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
+import { initShell } from "/shared/js/shell.mjs";
+import { mountSourceBar } from "/shared/js/source-bar.mjs";
+import { hubPriceList } from "/shared/js/hub.mjs";
 import { esc } from "/shared/js/kit.mjs";
 import { trimImage } from "/shared/js/image.mjs";
 import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
@@ -131,7 +134,7 @@ function renderInfo() {
   const last = state.snapshots[state.snapshots.length - 1];
   const prices = latestPrices(state.snapshots);
   $("last-import").textContent = last
-    ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (meso.watch)`
+    ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (${last.source || "meso.watch"})`
     : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
   const r = newestRate(state.snapshots, cur());
   $("rate-text").textContent = r
@@ -914,10 +917,63 @@ function bind() {
   });
 }
 
+// ---------- prices from the hub: the newest cozy.markets list of Cash items becomes an import ----------
+const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Makes a snapshot from the hub's newest Cash price list (only items this app's catalog knows). force: even if a recent one exists. */
+async function pullFromHub(force) {
+  let pl;
+  try { pl = await hubPriceList({ category: "Cash" }); } catch { return false; }
+  if (!pl.count || !state.catalog) return false;
+  const known = new Map(state.catalog.items.map((i) => [normName(i.name), i.name]));
+  const items = [];
+  for (const it of pl.items) {
+    const name = known.get(normName(it.name));
+    if (!name || it.usual == null) continue;
+    items.push({ name, typical: it.usual, change_24h: null, trend_7d: it.trend_pct, sales: it.sold, volume: null, rate: null, nx_price: null, on_sale: null });
+  }
+  if (!items.length) return false;
+  const taken = new Date(pl.newest).toISOString();
+  const lastHub = state.snapshots.filter((s) => s.source === "cozy.markets").pop();
+  if (lastHub && (lastHub.taken_at === taken || (!force && Date.parse(pl.newest) - Date.parse(lastHub.taken_at) < 30 * 60000))) return false;
+  const snapshot = { taken_at: taken, source: "cozy.markets", rates: {}, items };
+  await api("/api/import", { snapshot, csv: "" });
+  state.snapshots.push({ ...snapshot });
+  state.snapshots.sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  return true;
+}
+
+function mountSource() {
+  mountSourceBar($("source-bar"), {
+    label: "Prices",
+    source: { name: "cozy.markets · Cash items", url: "https://cozy.markets/items?sort=level&cat=Cash" },
+    job: { kind: "list-prices", params: { url: "https://cozy.markets/items?sort=level&cat=Cash", crates: true } },
+    getLabel: "Get new prices",
+    thresholds: { freshH: 6, agingH: 48 },
+    load: async () => {
+      const pl = await hubPriceList({ category: "Cash" });
+      const mine = state.catalog ? pl.items.filter((it) => state.catalog.items.some((c) => normName(c.name) === normName(it.name)) && it.usual != null).length : 0;
+      return { capturedAt: pl.newest, count: pl.count, note: mine ? `${mine} of your catalog items priced` : "" };
+    },
+    onUpdated: async () => { await pullFromHub(true); renderAll(); },
+  });
+}
+
 (async () => {
   bind();
+  initShell({ appId: "nx", theme: false, cursor: false, themeKey: "theme", footer: {
+    about: "What your Cash Shop and crate items are worth, in meso and in real money. Prices come from cozy.markets (read by the Chrome extension) or from a meso.watch CSV you import.",
+    sources: [
+      { name: "cozy.markets", url: "https://cozy.markets/items?sort=level&cat=Cash", used: "usual prices of every Cash item, read by the Chrome extension", ageFrom: "cozy" },
+      { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", used: "crate contents, dates, NX prices and official rates" },
+      { name: "MesoWatch", url: "https://meso.watch/", used: "Cash Shop CSV export (you import it)" },
+      { name: "MSClassic Fashion", url: "https://msclassicfashion.com/en", used: "fashion studio, outfit gallery, crate overview" },
+    ],
+    note: "Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Money values use the rates you enter and are estimates.",
+  } });
   try {
     await load();
+    await pullFromHub(false);
+    mountSource();
     document.querySelectorAll(".cur-btn").forEach((x) => { const on = x.dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
     renderCrateFilter();
     renderAll();
