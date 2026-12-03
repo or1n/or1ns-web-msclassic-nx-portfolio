@@ -237,6 +237,6 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, "127.0.0.1", () => {
-  console.log(`MSClassic Cash Portfolio: http://localhost:${PORT}`);
+  console.log(`MSClassic NX Portfolio: http://localhost:${PORT}`);
   console.log(`Data folder: ${DATA}`);
 });
