@@ -226,7 +226,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }
     if (url.pathname.startsWith("/shared/")) {
       const rel = decodeURIComponent(url.pathname.slice("/shared/".length));
-      if (!/^(design|js)\//.test(rel)) return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
+      if (!/^(design|js|assets)\//.test(rel) && rel !== "apps.json") return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
       return await serveFile(res, SHARED, rel);
     }
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
