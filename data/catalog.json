@@ -1,6 +1,6 @@
 {
   "meta": {
-    "built_at": "2026-12-03T13:36:13.943Z",
+    "built_at": "2026-12-03T13:39:12.393Z",
     "sources": [
       {
         "name": "Nexon",
@@ -11,6 +11,11 @@
         "name": "meso.watch",
         "url": "https://meso.watch/",
         "use": "item icons, NX prices and crate rates Nexon no longer publishes (meso-watch-cash-2026-12-03.csv)"
+      },
+      {
+        "name": "maplestory.io",
+        "url": "https://maplestory.io/",
+        "use": "icons of crate items meso.watch does not list yet"
       }
     ],
     "note": "Nexon updates one rate post for the current Mystery Fashion Crate, so the Grand Launch and Nov 4 editions show meso.watch's rates.",
@@ -2126,8 +2131,8 @@
     },
     {
       "name": "Angora Mustang",
-      "code": null,
-      "icon": null,
+      "code": "01041134",
+      "icon": "assets/icons/cash-01041134.png",
       "crates": [
         "mfc-dec2"
       ],
@@ -3508,8 +3513,8 @@
     },
     {
       "name": "Frog Claw",
-      "code": null,
-      "icon": null,
+      "code": "01702085",
+      "icon": "assets/icons/cash-01702085.png",
       "crates": [
         "mfc-dec2"
       ],
@@ -4354,8 +4359,8 @@
     },
     {
       "name": "Navy Blue Au Luxe",
-      "code": null,
-      "icon": null,
+      "code": "01051148",
+      "icon": "assets/icons/cash-01051148.png",
       "crates": [
         "mfc-dec2"
       ],
@@ -4630,8 +4635,8 @@
     },
     {
       "name": "Pink Angel Syringe",
-      "code": null,
-      "icon": null,
+      "code": "01702328",
+      "icon": "assets/icons/cash-01702328.png",
       "crates": [
         "mfc-dec2"
       ],
@@ -5454,8 +5459,8 @@
     },
     {
       "name": "Sky Blue Padded Coat",
-      "code": null,
-      "icon": null,
+      "code": "01052143",
+      "icon": "assets/icons/cash-01052143.png",
       "crates": [
         "mfc-dec2"
       ],
@@ -5524,8 +5529,8 @@
     },
     {
       "name": "Snowboard Boots",
-      "code": null,
-      "icon": null,
+      "code": "01072252",
+      "icon": "assets/icons/cash-01072252.png",
       "crates": [
         "mfc-dec2"
       ],

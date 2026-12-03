@@ -37,6 +37,13 @@ const CRATES = [
   { id: "mfc-dec2", name: "Mystery Fashion Crate", label: "Dec 2", post: 48936, section: "Mystery Fashion Crate Update", rates: 46331, ratesCache: "46331-2026-12-02", csvIcon: "cash-05222000" },
 ];
 
+// Crate items meso.watch has no listing for yet: item id on maplestory.io (GMS v250), whose icon API is the fallback.
+const MSIO = (id) => `https://maplestory.io/api/GMS/250/item/${id}/icon`;
+const ICON_IDS = {
+  "Angora Mustang": 1041134, "Frog Claw": 1702085, "Navy Blue Au Luxe": 1051148,
+  "Pink Angel Syringe": 1702328, "Sky Blue Padded Coat": 1052143, "Snowboard Boots": 1072252,
+};
+
 const text = (h) => h.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
   .replace(/&#39;|&rsquo;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
 export const norm = (s) => String(s).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
@@ -190,7 +197,14 @@ async function main() {
   const known = new Set(items.map((i) => norm(i.name)));
   for (const c of crates) for (const it of c.items) if (!known.has(norm(it.name))) {
     known.add(norm(it.name));
-    items.push({ name: it.name, code: null, icon: null, crates: crates.filter((x) => x.items.some((y) => norm(y.name) === norm(it.name))).map((x) => x.id), nx_price: null, on_sale: null });
+    const id = ICON_IDS[it.name];
+    let icon = null, code = null;
+    if (id) {
+      code = String(id).padStart(8, "0");
+      try { await download(MSIO(id), join(ICONS, `cash-${code}.png`)); icon = `assets/icons/cash-${code}.png`; }
+      catch (e) { p.line(`${it.name}: maplestory.io icon failed (${e.message})`); }
+    }
+    items.push({ name: it.name, code, icon, crates: crates.filter((x) => x.items.some((y) => norm(y.name) === norm(it.name))).map((x) => x.id), nx_price: null, on_sale: null });
   }
 
   // 3. Crate icons: Nexon's art, else meso.watch's crate icon
@@ -209,6 +223,7 @@ async function main() {
       sources: [
         { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", use: "crate contents, dates, NX prices and official rates" },
         { name: "meso.watch", url: "https://meso.watch/", use: `item icons, NX prices and crate rates Nexon no longer publishes (${csvFile})` },
+        { name: "maplestory.io", url: "https://maplestory.io/", use: "icons of crate items meso.watch does not list yet" },
       ],
       note: "Nexon updates one rate post for the current Mystery Fashion Crate, so the Grand Launch and Nov 4 editions show meso.watch's rates.",
       unmatched,
