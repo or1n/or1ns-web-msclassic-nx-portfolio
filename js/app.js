@@ -971,7 +971,8 @@ function mountSource() {
     load: async () => {
       const pl = await hubPriceList({ category: "Cash" });
       const mine = state.catalog ? pl.items.filter((it) => state.catalog.items.some((c) => normName(c.name) === normName(it.name)) && it.usual != null).length : 0;
-      return { capturedAt: pl.newest, count: pl.count, note: mine ? `${mine} of your catalog items priced` : "" };
+      const partial = pl.newest && pl.newest !== pl.complete_newest && (!pl.complete_newest || pl.newest > pl.complete_newest) ? ` · some items updated while you browsed (${Math.round((Date.now() - Date.parse(pl.newest)) / 60000)} min ago), not a full read` : "";
+      return { capturedAt: pl.complete_newest || null, count: pl.count, note: (mine ? `${mine} of your catalog items priced` : "") + partial + (pl.complete_newest ? "" : "no full read yet: press Get new prices") };
     },
     onUpdated: async () => { await pullFromHub(true); renderAll(); },
   });
