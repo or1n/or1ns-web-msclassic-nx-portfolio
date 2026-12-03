@@ -2,7 +2,7 @@
 import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
-import { hubPriceList } from "/shared/js/hub.mjs";
+import { hubPriceList, hub } from "/shared/js/hub.mjs";
 import { esc } from "/shared/js/kit.mjs";
 import { trimImage } from "/shared/js/image.mjs";
 import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
@@ -942,7 +942,26 @@ async function pullFromHub(force) {
   return true;
 }
 
+const G2G_URL = "https://www.g2g.com/categories/maplestory-classic-world-mesos?q=windia&sort=lowest_price";
+function mountMesoBar() {
+  let host = document.getElementById("meso-bar");
+  if (!host) { host = document.createElement("div"); host.id = "meso-bar"; $("source-bar").after(host); }
+  mountSourceBar(host, {
+    label: "Meso price",
+    source: { name: "g2g.com · Windia (cheapest)", url: G2G_URL },
+    job: { kind: "meso-price", params: { url: G2G_URL } },
+    getLabel: "Get meso price",
+    thresholds: { freshH: 6, agingH: 48 },
+    load: async () => {
+      const r = await hub("/api/meso-prices", { ttl: 0 });
+      const rows = r.latest || [];
+      const note = rows.length ? rows.map((x) => "1000 mesos = " + x.per_1k + " " + x.currency).join(" · ") : "";
+      return { capturedAt: rows.map((x) => x.captured_at).sort().pop() || null, count: null, note };
+    },
+  });
+}
 function mountSource() {
+  mountMesoBar();
   mountSourceBar($("source-bar"), {
     label: "Prices",
     source: { name: "cozy.markets · Cash items", url: "https://cozy.markets/items?sort=level&cat=Cash" },
