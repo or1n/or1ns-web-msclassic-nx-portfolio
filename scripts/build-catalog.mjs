@@ -32,6 +32,9 @@ const CRATES = [
   { id: "halloween", name: "Halloween Mystery Fashion Crate", post: 46602, section: "Halloween Mystery Fashion Crate", rates: 46524, csvIcon: "cash-05222000" },
   { id: "mfc-nov4", name: "Mystery Fashion Crate", label: "Nov 4", post: 47031, section: "Mystery Fashion Crate Update", rates: null, csvIcon: "cash-05222000" },
   { id: "mfc-nov18", name: "Mystery Fashion Crate", label: "Nov 18", post: 47857, section: "Mystery Fashion Crate Update", rates: 46331, csvIcon: "cash-05222000" },
+  { id: "black-friday", name: "Black Friday Mystery Fashion Crate", post: 48409, section: "Black Friday Mystery Fashion Crate", rates: 48411, csvIcon: "cash-05222000" },
+  // 46331 again, as it read from Dec 2 (its Nov 18 copy stays in 46331.json)
+  { id: "mfc-dec2", name: "Mystery Fashion Crate", label: "Dec 2", post: 48936, section: "Mystery Fashion Crate Update", rates: 46331, ratesCache: "46331-2026-12-02", csvIcon: "cash-05222000" },
 ];
 
 const text = (h) => h.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
@@ -39,8 +42,8 @@ const text = (h) => h.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ").repl
 export const norm = (s) => String(s).toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
 const nx = (s) => (s ? Number(s.replace(/[^0-9]/g, "")) || null : null);
 
-async function post(id, kind) {
-  const file = join(NEXON, `${id}.json`);
+async function post(id, kind, cache = id) {
+  const file = join(NEXON, `${cache}.json`);
   if (!process.argv.includes("--refetch")) {
     try { return JSON.parse(await readFile(file, "utf8")); } catch { /* fetch below */ }
   }
@@ -128,7 +131,7 @@ async function main() {
     let items = s.names.map((name) => ({ name, rate: null, rate_source: null }));
     let rates_url = null;
     if (c.rates) {
-      const r = rateFacts((await post(c.rates, "rates")).body);
+      const r = rateFacts((await post(c.rates, "rates", c.ratesCache)).body);
       rates_url = GENERAL(c.rates);
       items = r.items.map((i) => ({ ...i, rate_source: "nexon" }));
       s.price_nx ??= r.price_nx;

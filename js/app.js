@@ -463,7 +463,7 @@ async function itemInfo(name) {
         ${stat(`Since ${series[0] ? series[0].t.slice(0, 10) : "first import"}`, first && last ? esc(pct(last / first - 1, 0)) : "—", tone(first && last ? last - first : 0))}
       </div>
       <div id="item-chart" class="item-info__chart"></div>
-      <p class="small muted">${series.length} ${series.length === 1 ? "import" : "imports"} with a price. Each CSV you import adds a point. <a href="https://meso.watch/" target="_blank" rel="noopener">Look it up on meso.watch</a> for its full sales history.</p>
+      <p class="small muted">${series.length} ${series.length === 1 ? "import" : "imports"} with a price. Each CSV you import adds a point. <a href="https://meso.watch/" target="_blank" rel="noopener">Look it up on meso.watch</a> for its full sales history, or <a href="https://msclassicfashion.com/en" target="_blank" rel="noopener">try it on at MSClassic Fashion</a>.</p>
     </div>`,
   });
   renderSeriesChart($("item-chart"), [
@@ -513,7 +513,8 @@ function renderCrates() {
     return `<details class="tile-surface panel" id="crate-${esc(c.id)}">
       <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="28" height="28">` : ""}<span class="strong">${esc(crateText(c))}</span>
         <span class="small muted">${s.items.length} items · worth ${esc(meso(s.ev))}${better != null ? ` · ${esc(pct(better, 0).replace("+", ""))} chance of more than its price` : ""}</span></div>
-        <div class="panel__tools"><a class="small" href="${esc(c.rates_url || c.source_url)}" target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a></div></summary>
+        <div class="panel__tools"><a class="small" href="${esc(c.rates_url || c.source_url)}" target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
+          <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
       <div class="tile__body">
         <div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Rate</th><th class="num">Price</th><th class="num">Rate × price</th><th class="num">Sales</th><th class="num">You own</th><th></th></tr></thead><tbody>
         ${items.map((i) => {

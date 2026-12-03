@@ -1,6 +1,6 @@
 {
   "meta": {
-    "built_at": "2026-11-21T00:03:18.968Z",
+    "built_at": "2026-12-03T13:36:13.943Z",
     "sources": [
       {
         "name": "Nexon",
@@ -10,11 +10,13 @@
       {
         "name": "meso.watch",
         "url": "https://meso.watch/",
-        "use": "item icons, NX prices and crate rates Nexon no longer publishes (meso-watch-cash-2026-11-20.csv)"
+        "use": "item icons, NX prices and crate rates Nexon no longer publishes (meso-watch-cash-2026-12-03.csv)"
       }
     ],
     "note": "Nexon updates one rate post for the current Mystery Fashion Crate, so the Grand Launch and Nov 4 editions show meso.watch's rates.",
-    "unmatched": []
+    "unmatched": [
+      "Ink-and-Wash Painting Name Tag RingCash Shop⚠Scam watch"
+    ]
   },
   "crates": [
     {
@@ -1503,6 +1505,542 @@
         }
       ],
       "csv_icon": "cash-05222000"
+    },
+    {
+      "id": "black-friday",
+      "name": "Black Friday Mystery Fashion Crate",
+      "label": null,
+      "window": "Wednesday, November 25 8:00 AM - Wednesday, December 2 7:59 AM",
+      "price_unit": "NX",
+      "price_nx": 4900,
+      "bundle": 11,
+      "price_11_nx": 49000,
+      "duration": "7 days",
+      "icon": "assets/crates/black-friday.png",
+      "icon_url": "https://g.nexonstatic.com/media/y4tfxrrx/black-friday-mystery-fashion-crate-icon-maplestory-classic-world.png",
+      "source_url": "https://www.nexon.com/maplestory/news/sale/48409",
+      "rates_url": "https://www.nexon.com/maplestory/general-post/48411",
+      "items": [
+        {
+          "name": "Dark Musician Headphones",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Dark Musician Coat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Dark Musician Scarf",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Dark Musician Shoes",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Chained Princess Ribbon",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Chained Princess Coat",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Chained Princess Chain",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Chained Princess Shoes",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Chained Princess Face Accessory",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Fluffy Cat Hood",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Fluffy Cat Outfit",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Cat Lolita Gloves",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Cat Lolita Cape",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Cat Lolita Shoes",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Lucia Hat",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Lucia Outfit",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Lucia Cape",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Lucia Shoes",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Maid Headband",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Maid Dress",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Maid Shoes",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Elizabeth Hat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Elizabeth Dress",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Elizabeth Gloves",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Elizabeth Fan",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Butterfly Ball Mask",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Rabbit Top",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Rabbit Bottom",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "80's Knit Pullover",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Funky Xylophone Leggings",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Black Skull Hooded Vest",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Low-Rise Ripped Jeans",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Aviator Shades",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Alien Mug",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Blush",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pierced Apple",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Slime Hair Pin",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Mushroom Hair Pin",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Red Hood Bandana",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Little Red Riding Dress",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Red Ribbon",
+          "rate": 3,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Strawberry Basket",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Hip Hop Sweats",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Pop Suit",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Blazing Sword",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Slime Stick",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Love Gloves",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Yellow Shades",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Frog Label Ring",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Frog Word Bubble Ring",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        }
+      ],
+      "csv_icon": "cash-05222000"
+    },
+    {
+      "id": "mfc-dec2",
+      "name": "Mystery Fashion Crate",
+      "label": "Dec 2",
+      "window": "Wednesday, December 2 8:00 AM - Wednesday, December 16 7:59 AM",
+      "price_unit": "NX",
+      "price_nx": 3500,
+      "bundle": 11,
+      "price_11_nx": 35000,
+      "duration": "7 days",
+      "icon": "assets/crates/mfc-dec2.png",
+      "icon_url": "https://g.nexonstatic.com/media/repja45x/mystery-fashion-crate-icon-global-maplestory-classic-world.png",
+      "source_url": "https://www.nexon.com/maplestory/news/sale/48936",
+      "rates_url": "https://www.nexon.com/maplestory/general-post/46331",
+      "items": [
+        {
+          "name": "Gothic Mini Hat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Gothic Headband",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Gothic Overall",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Gothic Boots",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Khaki Goggled Beanie",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Black Snowboard Helmet",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Black Snowboard Overall",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Yellow Snowboard Top",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Yellow Snowboard Pants",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Snowboard Boots",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Bat Costume Hood",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Bat Costume Sweater",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Dark Purple Jeans",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Black High Tops",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Eye Scar",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Angora Hat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Paper Boat Hat",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Newspaper Cape",
+          "rate": 1.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Ramling Hair Pin",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Ramling PJs",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Ramling Slippers",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Ramling Fur Glove",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Wool Jacket",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Vintage Hoodie Jacket",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Red Turtleneck Sweater",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Blue Down Parka",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Denim Skirt & Striped Sox",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Rolled-Up Jeans",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Hip Hop Jeans",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Apple Bubble Gum",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Angel Wing Cap",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Angel Uniform",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Angel Syringe",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Angel Wing Shoes",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Pink Ribbon",
+          "rate": 1,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Black Rider Jacket",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Bohemian Hooded Jacket",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Red Wild Pants",
+          "rate": 2.5,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Cargo Pants",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Frog Claw",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Big Kimono",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Coastal Winter Wear",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Navy Blue Au Luxe",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Sky Blue Padded Coat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Japanesque Dress",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Kimono Shoes",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Angora Mustang",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Orange Pea Coat",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "White Faded Jeans",
+          "rate": 2,
+          "rate_source": "nexon"
+        },
+        {
+          "name": "Snowflake Gloves",
+          "rate": 2,
+          "rate_source": "nexon"
+        }
+      ],
+      "csv_icon": "cash-05222000"
     }
   ],
   "items": [
@@ -1515,6 +2053,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "80's Knit Pullover",
+      "code": "01047213",
+      "icon": "assets/icons/cash-01047213.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Alien Mug",
+      "code": "01702242",
+      "icon": "assets/icons/cash-01702242.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Amorian Pink Skirt",
@@ -1557,12 +2115,42 @@
       "on_sale": true
     },
     {
+      "name": "Angora Hat",
+      "code": "01007337",
+      "icon": "assets/icons/cash-01007337.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Angora Mustang",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
       "name": "AP Reset Scroll",
       "code": "05050100",
       "icon": "assets/icons/05050100.png",
       "crates": [],
       "nx_price": 7000,
       "on_sale": true
+    },
+    {
+      "name": "Apple Bubble Gum",
+      "code": "01017092",
+      "icon": "assets/icons/cash-01017092.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Auto HP Potion Skill",
@@ -1589,6 +2177,16 @@
       "on_sale": true
     },
     {
+      "name": "Aviator Shades",
+      "code": "01027095",
+      "icon": "assets/icons/cash-01027095.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Baby Angel Wings",
       "code": "01107011",
       "icon": "assets/icons/cash-01107011.png",
@@ -1607,6 +2205,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Bat Costume Hood",
+      "code": "01007627",
+      "icon": "assets/icons/cash-01007627.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Bat Costume Sweater",
+      "code": "01047271",
+      "icon": "assets/icons/cash-01047271.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Battle Scar",
@@ -1681,6 +2299,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Big Kimono",
+      "code": "01057277",
+      "icon": "assets/icons/cash-01057277.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Big Rabbit Feet",
@@ -1791,6 +2419,14 @@
       "on_sale": true
     },
     {
+      "name": "Black Friday Mystery Fashion Crate",
+      "code": "05222003",
+      "icon": "assets/icons/cash-05222003.png",
+      "crates": [],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
       "name": "Black Fur Wrap Coat",
       "code": "01057094",
       "icon": "assets/icons/cash-01057094.png",
@@ -1807,6 +2443,16 @@
       "crates": [],
       "nx_price": 3200,
       "on_sale": true
+    },
+    {
+      "name": "Black High Tops",
+      "code": "01077151",
+      "icon": "assets/icons/cash-01077151.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Black Kitty",
@@ -1835,6 +2481,16 @@
       "on_sale": true
     },
     {
+      "name": "Black Rider Jacket",
+      "code": "01047255",
+      "icon": "assets/icons/cash-01047255.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Black Shoes of Death",
       "code": "01077034",
       "icon": "assets/icons/01077034.png",
@@ -1843,6 +2499,36 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Black Skull Hooded Vest",
+      "code": "01047165",
+      "icon": "assets/icons/cash-01047165.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Black Snowboard Helmet",
+      "code": "01007328",
+      "icon": "assets/icons/cash-01007328.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Black Snowboard Overall",
+      "code": "01057295",
+      "icon": "assets/icons/cash-01057295.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Black Suit Pants",
@@ -1873,6 +2559,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Blazing Sword",
+      "code": "01702024",
+      "icon": "assets/icons/cash-01702024.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Blue Aviator Shades",
@@ -1943,6 +2639,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Blue Down Parka",
+      "code": "01047136",
+      "icon": "assets/icons/cash-01047136.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Blue Frill Blouse",
@@ -2039,6 +2745,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Blush",
+      "code": "01017054",
+      "icon": "assets/icons/cash-01017054.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Bohemian Hooded Jacket",
+      "code": "01047217",
+      "icon": "assets/icons/cash-01047217.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Bomber Jacket",
@@ -2187,6 +2913,16 @@
       "on_sale": true
     },
     {
+      "name": "Butterfly Ball Mask",
+      "code": "01027050",
+      "icon": "assets/icons/cash-01027050.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Butterfly Skirt",
       "code": "01067076",
       "icon": "assets/icons/01067076.png",
@@ -2217,6 +2953,16 @@
       "on_sale": true
     },
     {
+      "name": "Cargo Pants",
+      "code": "01067023",
+      "icon": "assets/icons/cash-01067023.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Cat Hat",
       "code": "01007003",
       "icon": "assets/icons/01007003.png",
@@ -2225,6 +2971,36 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Cat Lolita Cape",
+      "code": "01107023",
+      "icon": "assets/icons/cash-01107023.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Cat Lolita Gloves",
+      "code": "01087069",
+      "icon": "assets/icons/cash-01087069.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Cat Lolita Shoes",
+      "code": "01077223",
+      "icon": "assets/icons/cash-01077223.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Cat Soul",
@@ -2245,6 +3021,56 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Chained Princess Chain",
+      "code": "01107025",
+      "icon": "assets/icons/cash-01107025.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Chained Princess Coat",
+      "code": "01057124",
+      "icon": "assets/icons/cash-01057124.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Chained Princess Face Accessory",
+      "code": "01027081",
+      "icon": "assets/icons/cash-01027081.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Chained Princess Ribbon",
+      "code": "01007190",
+      "icon": "assets/icons/cash-01007190.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Chained Princess Shoes",
+      "code": "01077153",
+      "icon": "assets/icons/cash-01077153.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
     },
     {
       "name": "Cherry Layered T",
@@ -2305,6 +3131,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Coastal Winter Wear",
+      "code": "01057348",
+      "icon": "assets/icons/cash-01057348.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Coffin of Gloom",
@@ -2377,6 +3213,56 @@
       "on_sale": true
     },
     {
+      "name": "Dark Musician Coat",
+      "code": "01057105",
+      "icon": "assets/icons/cash-01057105.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Dark Musician Headphones",
+      "code": "01007157",
+      "icon": "assets/icons/cash-01007157.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Dark Musician Scarf",
+      "code": "01107024",
+      "icon": "assets/icons/cash-01107024.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Dark Musician Shoes",
+      "code": "01077152",
+      "icon": "assets/icons/cash-01077152.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Dark Purple Jeans",
+      "code": "01067164",
+      "icon": "assets/icons/cash-01067164.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Dark Rider",
       "code": "01047047",
       "icon": "assets/icons/01047047.png",
@@ -2413,6 +3299,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Denim Skirt & Striped Sox",
+      "code": "01067100",
+      "icon": "assets/icons/cash-01067100.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Denim Wrinkled Skirt",
@@ -2495,6 +3391,46 @@
       "on_sale": true
     },
     {
+      "name": "Elizabeth Dress",
+      "code": "01057218",
+      "icon": "assets/icons/cash-01057218.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Elizabeth Fan",
+      "code": "01702052",
+      "icon": "assets/icons/cash-01702052.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Elizabeth Gloves",
+      "code": "01087028",
+      "icon": "assets/icons/cash-01087028.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Elizabeth Hat",
+      "code": "01007208",
+      "icon": "assets/icons/cash-01007208.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Evil Skull",
       "code": "01702325",
       "icon": "assets/icons/01702325.png",
@@ -2513,6 +3449,16 @@
       "on_sale": true
     },
     {
+      "name": "Eye Scar",
+      "code": "01017056",
+      "icon": "assets/icons/cash-01017056.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Faded Bell-Bottom Jeans",
       "code": "01067012",
       "icon": "assets/icons/01067012.png",
@@ -2521,6 +3467,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Fluffy Cat Hood",
+      "code": "01007223",
+      "icon": "assets/icons/cash-01007223.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Fluffy Cat Outfit",
+      "code": "01057253",
+      "icon": "assets/icons/cash-01057253.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Founder's Mystery Fashion Crate",
@@ -2539,6 +3505,46 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Frog Claw",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Frog Label Ring",
+      "code": "01112144",
+      "icon": "assets/icons/cash-01112144.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Frog Word Bubble Ring",
+      "code": "01112259",
+      "icon": "assets/icons/cash-01112259.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Funky Xylophone Leggings",
+      "code": "01067195",
+      "icon": "assets/icons/cash-01067195.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Gargoyle Wings",
@@ -2609,6 +3615,46 @@
       "on_sale": true
     },
     {
+      "name": "Gothic Boots",
+      "code": "01077086",
+      "icon": "assets/icons/cash-01077086.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Gothic Headband",
+      "code": "01007206",
+      "icon": "assets/icons/cash-01007206.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Gothic Mini Hat",
+      "code": "01007205",
+      "icon": "assets/icons/cash-01007205.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Gothic Overall",
+      "code": "01057200",
+      "icon": "assets/icons/cash-01057200.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Green Camping Hat",
       "code": "01007002",
       "icon": "assets/icons/01007002.png",
@@ -2646,6 +3692,14 @@
         "mfc-launch"
       ],
       "nx_price": null,
+      "on_sale": true
+    },
+    {
+      "name": "Green Picnicwear",
+      "code": "01057045",
+      "icon": "assets/icons/01057045.png",
+      "crates": [],
+      "nx_price": 1100,
       "on_sale": true
     },
     {
@@ -2737,6 +3791,26 @@
       "on_sale": true
     },
     {
+      "name": "Hip Hop Jeans",
+      "code": "01067026",
+      "icon": "assets/icons/cash-01067026.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Hip Hop Sweats",
+      "code": "01057291",
+      "icon": "assets/icons/cash-01057291.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Ice Cold Red",
       "code": "01017088",
       "icon": "assets/icons/cash-01017088.png",
@@ -2758,11 +3832,19 @@
     },
     {
       "name": "Ink-and-Wash Painting Name Tag Ring",
-      "code": "01112223",
-      "icon": "assets/icons/cash-01112223.png",
+      "code": null,
+      "icon": null,
       "crates": [
         "aurora"
       ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Ink-and-Wash Painting Name Tag RingCash Shop⚠Scam watch",
+      "code": "01112223",
+      "icon": "assets/icons/cash-01112223.png",
+      "crates": [],
       "nx_price": null,
       "on_sale": true
     },
@@ -2785,6 +3867,16 @@
       "on_sale": true
     },
     {
+      "name": "Japanesque Dress",
+      "code": "01057392",
+      "icon": "assets/icons/cash-01057392.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Jean Shorts",
       "code": "01067015",
       "icon": "assets/icons/01067015.png",
@@ -2803,6 +3895,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Khaki Goggled Beanie",
+      "code": "01007045",
+      "icon": "assets/icons/cash-01007045.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Kimono Shoes",
+      "code": "01077061",
+      "icon": "assets/icons/cash-01077061.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Kitty Camping Hat",
@@ -2893,6 +4005,16 @@
       "on_sale": true
     },
     {
+      "name": "Little Red Riding Dress",
+      "code": "01057229",
+      "icon": "assets/icons/cash-01057229.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Loose Fit Sweater",
       "code": "01047098",
       "icon": "assets/icons/cash-01047098.png",
@@ -2901,6 +4023,96 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Love Gloves",
+      "code": "01087038",
+      "icon": "assets/icons/cash-01087038.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Low-Rise Ripped Jeans",
+      "code": "01067137",
+      "icon": "assets/icons/cash-01067137.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Lucia Cape",
+      "code": "01107022",
+      "icon": "assets/icons/cash-01107022.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Lucia Hat",
+      "code": "01007641",
+      "icon": "assets/icons/cash-01007641.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Lucia Outfit",
+      "code": "01057431",
+      "icon": "assets/icons/cash-01057431.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Lucia Shoes",
+      "code": "01077092",
+      "icon": "assets/icons/cash-01077092.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Maid Dress",
+      "code": "01057209",
+      "icon": "assets/icons/cash-01057209.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Maid Headband",
+      "code": "01007514",
+      "icon": "assets/icons/cash-01007514.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Maid Shoes",
+      "code": "01077082",
+      "icon": "assets/icons/cash-01077082.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Man's Shirts",
@@ -3000,13 +4212,13 @@
     },
     {
       "name": "Moon and Sun Cape",
-      "code": null,
-      "icon": null,
+      "code": "01107026",
+      "icon": "assets/icons/cash-01107026.png",
       "crates": [
         "mfc-nov18"
       ],
       "nx_price": null,
-      "on_sale": null
+      "on_sale": true
     },
     {
       "name": "Moon Bunny Costume",
@@ -3089,6 +4301,16 @@
       "on_sale": true
     },
     {
+      "name": "Mushroom Hair Pin",
+      "code": "01007325",
+      "icon": "assets/icons/cash-01007325.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "My Buddy Rex",
       "code": "01107016",
       "icon": "assets/icons/cash-01107016.png",
@@ -3129,6 +4351,26 @@
       "crates": [],
       "nx_price": 5500,
       "on_sale": true
+    },
+    {
+      "name": "Navy Blue Au Luxe",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Newspaper Cape",
+      "code": "01107043",
+      "icon": "assets/icons/cash-01107043.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Old School Blazer",
@@ -3269,6 +4511,16 @@
       "on_sale": false
     },
     {
+      "name": "Orange Pea Coat",
+      "code": "01047186",
+      "icon": "assets/icons/cash-01047186.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Orange Toy Hammer",
       "code": "01702010",
       "icon": "assets/icons/01702010.png",
@@ -3277,6 +4529,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Paper Boat Hat",
+      "code": "01007355",
+      "icon": "assets/icons/cash-01007355.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Patched Denim Jeans",
@@ -3337,6 +4599,16 @@
       "on_sale": true
     },
     {
+      "name": "Pierced Apple",
+      "code": "01007431",
+      "icon": "assets/icons/cash-01007431.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Pillow",
       "code": "01702019",
       "icon": "assets/icons/cash-01702019.png",
@@ -3355,6 +4627,46 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Pink Angel Syringe",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Pink Angel Uniform",
+      "code": "01057228",
+      "icon": "assets/icons/cash-01057228.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Pink Angel Wing Cap",
+      "code": "01007211",
+      "icon": "assets/icons/cash-01007211.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Pink Angel Wing Shoes",
+      "code": "01077089",
+      "icon": "assets/icons/cash-01077089.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Pink Bunny",
@@ -3435,6 +4747,16 @@
       "on_sale": true
     },
     {
+      "name": "Pink Pop Suit",
+      "code": "01057101",
+      "icon": "assets/icons/cash-01057101.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Pink Rabbit Puppet",
       "code": "01702017",
       "icon": "assets/icons/cash-01702017.png",
@@ -3443,6 +4765,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Pink Ribbon",
+      "code": "01107030",
+      "icon": "assets/icons/cash-01107030.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Pink Snowboard Pants",
@@ -3473,6 +4805,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Pink Wool Jacket",
+      "code": "01047138",
+      "icon": "assets/icons/cash-01047138.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Plastic Slingshot",
@@ -3605,6 +4947,26 @@
       "on_sale": true
     },
     {
+      "name": "Rabbit Bottom",
+      "code": "01067197",
+      "icon": "assets/icons/cash-01067197.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Rabbit Top",
+      "code": "01047272",
+      "icon": "assets/icons/cash-01047272.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Race Ace Cap",
       "code": "01007111",
       "icon": "assets/icons/01007111.png",
@@ -3675,6 +5037,46 @@
       "on_sale": true
     },
     {
+      "name": "Ramling Fur Glove",
+      "code": "01087075",
+      "icon": "assets/icons/cash-01087075.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Ramling Hair Pin",
+      "code": "01007718",
+      "icon": "assets/icons/cash-01007718.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Ramling PJs",
+      "code": "01057435",
+      "icon": "assets/icons/cash-01057435.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Ramling Slippers",
+      "code": "01077234",
+      "icon": "assets/icons/cash-01077234.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Red Check Rider",
       "code": "01047100",
       "icon": "assets/icons/cash-01047100.png",
@@ -3701,6 +5103,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Red Hood Bandana",
+      "code": "01007212",
+      "icon": "assets/icons/cash-01007212.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Red Hooded Coat",
@@ -3742,9 +5154,21 @@
       "name": "Red Ribbon",
       "code": "01802000",
       "icon": "assets/icons/01802000.png",
-      "crates": [],
+      "crates": [
+        "black-friday"
+      ],
       "nx_price": 3200,
       "on_sale": true
+    },
+    {
+      "name": "Red Ribbon Shoes",
+      "code": "01077090",
+      "icon": "assets/icons/cash-01077090.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Red Sailor Shirt",
@@ -3813,6 +5237,26 @@
       "on_sale": true
     },
     {
+      "name": "Red Turtleneck Sweater",
+      "code": "01047145",
+      "icon": "assets/icons/cash-01047145.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Red Wild Pants",
+      "code": "01067043",
+      "icon": "assets/icons/cash-01067043.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Reggae Hat",
       "code": "01007134",
       "icon": "assets/icons/cash-01007134.png",
@@ -3841,6 +5285,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Rolled-Up Jeans",
+      "code": "01067055",
+      "icon": "assets/icons/cash-01067055.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Safety Charm",
@@ -3999,6 +5453,16 @@
       "on_sale": true
     },
     {
+      "name": "Sky Blue Padded Coat",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
       "name": "Sky Rider Jacket",
       "code": "01047218",
       "icon": "assets/icons/cash-01047218.png",
@@ -4019,6 +5483,16 @@
       "on_sale": true
     },
     {
+      "name": "Slime Hair Pin",
+      "code": "01007324",
+      "icon": "assets/icons/cash-01007324.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Slime Slippers",
       "code": "01077029",
       "icon": "assets/icons/01077029.png",
@@ -4029,6 +5503,16 @@
       "on_sale": true
     },
     {
+      "name": "Slime Stick",
+      "code": "01702130",
+      "icon": "assets/icons/cash-01702130.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Slime T-Shirt",
       "code": "01047025",
       "icon": "assets/icons/01047025.png",
@@ -4037,6 +5521,26 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Snowboard Boots",
+      "code": null,
+      "icon": null,
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": null
+    },
+    {
+      "name": "Snowflake Gloves",
+      "code": "01087043",
+      "icon": "assets/icons/cash-01087043.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Soft Chocolate Fondue Scepter",
@@ -4133,6 +5637,16 @@
       "crates": [],
       "nx_price": 5000,
       "on_sale": true
+    },
+    {
+      "name": "Strawberry Basket",
+      "code": "01702225",
+      "icon": "assets/icons/cash-01702225.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Strawberry Milk Dress",
@@ -4413,6 +5927,16 @@
       "on_sale": true
     },
     {
+      "name": "Vintage Hoodie Jacket",
+      "code": "01047236",
+      "icon": "assets/icons/cash-01047236.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
       "name": "Violet Dot Jeans",
       "code": "01067082",
       "icon": "assets/icons/cash-01067082.png",
@@ -4487,6 +6011,16 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "White Faded Jeans",
+      "code": "01067119",
+      "icon": "assets/icons/cash-01067119.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "White High Top",
@@ -4645,6 +6179,36 @@
       ],
       "nx_price": null,
       "on_sale": true
+    },
+    {
+      "name": "Yellow Shades",
+      "code": "01027002",
+      "icon": "assets/icons/cash-01027002.png",
+      "crates": [
+        "black-friday"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Yellow Snowboard Pants",
+      "code": "01067010",
+      "icon": "assets/icons/cash-01067010.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
+    },
+    {
+      "name": "Yellow Snowboard Top",
+      "code": "01047011",
+      "icon": "assets/icons/cash-01047011.png",
+      "crates": [
+        "mfc-dec2"
+      ],
+      "nx_price": null,
+      "on_sale": false
     },
     {
       "name": "Yellow Spatula",

@@ -24,7 +24,11 @@ assert.equal(rows.find((r) => r.item === "Orange Mushroom Hat").on_sale, false);
 assert.throws(() => readCashCsv('"Name","Price"\n"a","1"'), /Cash Shop export/);
 
 // Catalog: crates from Nexon, every crate item and icon local
-assert.equal(catalog.crates.length, 6);
+assert.equal(catalog.crates.length, 8);
+const dec2 = catalog.crates.find((c) => c.id === "mfc-dec2");
+assert.equal(dec2.items.length, 50);
+assert.equal(dec2.items.find((i) => i.name === "Gothic Mini Hat").rate, 2); // Dec 2 rates, not Nov 18's from the same post id
+assert.equal(catalog.crates.find((c) => c.id === "black-friday").items.find((i) => i.name === "Dark Musician Scarf").rate, 1);
 const nov18 = catalog.crates.find((c) => c.id === "mfc-nov18");
 assert.equal(nov18.price_nx, 3500);
 assert.equal(nov18.items.find((i) => i.name === "Tania Tailored Jacket").rate, 2);
