@@ -608,7 +608,7 @@ function renderHistory() {
   } else if (state.histBy === "items") {
     const crates = [...new Set(state.holdings.map((h) => { const c = crateOf(h); return c ? c.id : "other"; }))];
     series = state.holdings.map((h) => {
-      const c = crateOf(h), col = CHART_COLORS[Math.max(0, crates.indexOf(c ? c.id : "other")) % CHART_COLORS.length];
+      const col = `hsl(${Math.round((state.holdings.indexOf(h) * 137.508) % 360)} 70% 58%)`;   // one colour per item
       const paid = Number(h.buy_price) || null;
       return { key: h.id, name: h.name, color: col, points: keep(itemSeries(market(), h.name).map((p) => ({ t: Date.parse(p.t), y: p.price, note: paid ? `${p.price >= paid ? "+" : ""}${Math.round((p.price / paid - 1) * 100)}% against the ${meso(paid)} you paid` : "" })), releaseOf(h)) };
     }).filter((x) => x.points.length);
@@ -621,7 +621,10 @@ function renderHistory() {
   }
   $("hist-controls").innerHTML = `<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => `<button type="button" class="seg__btn${state.histBy === k ? " is-active" : ""}" data-by="${k}" aria-pressed="${state.histBy === k}">${l}</button>`).join("")}</div>
     <div class="seg seg--wrap" role="group" aria-label="Period">${RANGES.map(([k, l]) => `<button type="button" class="seg__btn${state.histRange === k ? " is-active" : ""}" data-range="${k}" aria-pressed="${state.histRange === k}">${l}</button>`).join("")}</div>`;
-  renderSeriesChart($("chart"), series, { xMin: since, xMax: Date.now(), unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, dots: state.histBy === "items" ? true : undefined, empty: moneyMode ? "Set a money rate on your imports to see this." : "No prices in this period yet. Import a CSV, or let the extension capture prices while you browse." });
+  const pick = state.histBy === "total" ? null : (key) => { if (state.histBy === "crate") { state.histOff = state.histOff || new Set(); state.histOff.has(key) ? state.histOff.delete(key) : state.histOff.add(key); } else state.histSel = String(state.histSel) === key ? null : key; renderHistory(); };
+  renderSeriesChart($("chart"), series, { dense: true, thin: true, onSeriesClick: pick, off: state.histBy === "crate" ? (state.histOff || new Set()) : null, focus: state.histBy === "items" ? state.histSel : null, xMin: since, xMax: Date.now(), unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, dots: state.histBy === "items" ? true : undefined, empty: moneyMode ? "Set a money rate on your imports to see this." : "No prices in this period yet. Import a CSV, or let the extension capture prices while you browse." });
+  const sel = state.histBy === "items" && state.histSel != null ? series.find((x) => String(x.key) === String(state.histSel)) : null;
+  if (sel) $("chart").insertAdjacentHTML("beforeend", `<div class="data-table"><h3 class="small"><span style="color:${esc(sel.color)}">●</span> ${esc(sel.name)}: ${sel.points.length} price points</h3><table class="sort-table"><thead><tr><th>Date</th><th class="num">Price</th><th>Against what you paid</th></tr></thead><tbody>${[...sel.points].reverse().map((p) => `<tr><td>${esc(new Date(p.t).toLocaleDateString())}</td><td class="num is-meso">${esc(meso(p.y))}</td><td>${esc(p.note || "")}</td></tr>`).join("")}</tbody></table></div>`);
   drawPurchases();
   $("imports").innerHTML = state.snapshots.length
     ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
