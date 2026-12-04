@@ -236,10 +236,10 @@ function pfCell(c, r) {
   switch (c.key) {
     case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.item.name)}" title="${esc(r.item.name)}${h.note ? ` · ${h.note}` : ""}: price history">${esc(r.item.name)}</button>${h.note ? `<span class="note-dot" title="${esc(h.note)}" aria-label="Note: ${esc(h.note)}">✎</span>` : ""}</div>`;
     case "crate": return crateIcon(r.crate);
-    case "qty": return `<div class="stepper" data-id="${esc(h.id)}" title="Scroll over it, or use − and +">
-      <button type="button" class="stepper__btn" data-step="-1" aria-label="One less">−</button>
-      <input class="cell-input stepper__val" type="text" inputmode="numeric" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">
-      <button type="button" class="stepper__btn" data-step="1" aria-label="One more">+</button></div>`;
+    case "qty": return `<div class="stepper stepper--sm" data-id="${esc(h.id)}" title="Scroll over it, or use − and +">
+      <button type="button" data-step="-1" aria-label="One less">−</button>
+      <input type="text" inputmode="numeric" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">
+      <button type="button" data-step="1" aria-label="One more">+</button></div>`;
     case "cost": return `<input class="cell-input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K.">`;
     case "costTotal": return r.cost == null ? "—" : `<span class="${r.qty > 1 ? "" : "muted"}" title="${esc(full(r.cost))}">${esc(meso(r.cost))}</span>`;
     case "bought": {
@@ -254,7 +254,7 @@ function pfCell(c, r) {
     case "price": return `<span class="${tone(r.change_24h)}" title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}${r.change_24h ? ` · 24h ${pct(r.change_24h / 100, 0)}` : ""}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>`;
     case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
     case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
-    case "plPct": return r.plPct == null ? "—" : `<span class="pct-pill ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
+    case "plPct": return r.plPct == null ? "—" : `<span class="badge badge--delta ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
     case "valueFx": return esc(money(r.valueFx));
     case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
@@ -265,13 +265,13 @@ function pfCell(c, r) {
 function groupCell(c, node, { open }) {
   const t = node.totals;
   switch (c.key) {
-    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>${releaseLabel(node.crate) ? ` <span class="release-tag" title="Release date of this crate">${esc(releaseLabel(node.crate))}</span>` : ""}`;
+    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>${releaseLabel(node.crate) ? ` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${esc(releaseLabel(node.crate))}</span>` : ""}`;
     case "crate": return `<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
     case "qty": return `<span class="strong">${t.qty}</span>`;
     case "costTotal": return esc(meso(t.cost));
     case "value": return `<span class="strong" title="${esc(full(t.value))}">${esc(meso(t.value))}</span>`;
     case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span>`;
-    case "plPct": return t.plPct == null ? "—" : `<span class="pct-pill ${tone(t.plPct)}">${esc(pct(t.plPct))}</span>`;
+    case "plPct": return t.plPct == null ? "—" : `<span class="badge badge--delta ${tone(t.plPct)}">${esc(pct(t.plPct))}</span>`;
     case "valueFx": return esc(money(t.valueFx));
     case "plFx": return t.plFx == null ? "—" : `<span class="${tone(t.plFx)}">${esc(money(t.plFx))}</span>`;
     default: return "";
@@ -464,14 +464,14 @@ function renderMarket() {
   const body = rows.map((r) => `<tr data-item="${esc(r.i.name)}" draggable="true" class="${r.owned ? "is-owned" : ""}" title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(r.i.name)}" aria-label="Add ${esc(r.i.name)}" title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
       <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.i.name)}" title="${esc(r.i.name)}: price history">${esc(r.i.name)}</button></div></td>
-      <td class="num">${r.owned ? `<span class="own-badge" title="You own ${r.owned}">×${r.owned}</span>` : `<span class="muted">—</span>`}</td>
+      <td class="num">${r.owned ? `<span class="badge badge--solid" title="You own ${r.owned}">×${r.owned}</span>` : `<span class="muted">—</span>`}</td>
       <td class="small"><div class="crate-cell">${r.crates.length ? r.crates.map((c) => crateIcon(c, 24)).join("") + (r.rate != null ? ` <span class="muted">${r.rate}%</span>` : "") : `${crateIcon(null)}${r.i.nx_price ? ` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? ` <span class="muted">off sale</span>` : ""}`}</div></td>
       <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
       <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
       <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
       <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td></tr>`).join("");
   $("mk-table").innerHTML = rows.length
-    ? `<div class="data-table mk"><table class="sort-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+    ? `<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
     : `<p class="empty">No items match.</p>`;
 }
 
@@ -545,7 +545,7 @@ function renderCrates() {
       <td class="small">${s.top ? `${esc(s.top.name)}<br><span class="muted">${esc(meso(s.top.price))} · ${s.top.rate}%</span>` : "—"}</td>
       <td class="num">${s.owned ? `${s.owned}<div class="small muted">${esc(meso(s.ownedValue))}</div>` : ""}</td></tr>`;
   }).join("");
-  $("crate-table").innerHTML = `<div class="data-table"><table class="sort-table crate-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  $("crate-table").innerHTML = `<div class="table-wrap"><table class="sort-table crate-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   $("crate-note").textContent = `Worth of one = Σ rate × price over priced items. Money uses ${Math.round(nxPer() || 1000)} NX per ${cur()}${state.settings.nx_per_usd === 1000 ? " (Nexon's list price)" : ""}.`;
 
   $("crate-panels").innerHTML = all.map((s) => {
@@ -559,7 +559,7 @@ function renderCrates() {
         <div class="panel__tools"><a class="small" href="${esc(c.rates_url || c.source_url)}" target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
           <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
       <div class="tile__body">
-        <div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Rate</th><th class="num">Price</th><th class="num">Rate × price</th><th class="num">Sales</th><th class="num">You own</th><th></th></tr></thead><tbody>
+        <div class="table-wrap"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Rate</th><th class="num">Price</th><th class="num">Rate × price</th><th class="num">Sales</th><th class="num">You own</th><th></th></tr></thead><tbody>
         ${items.map((i) => {
           const it = itemByName(i.name);
           return `<tr data-item="${esc(i.name)}" draggable="true"><td><div class="item-cell">${iconImg(it)}<button type="button" class="link-btn" data-info="${esc(i.name)}">${esc(i.name)}</button></div></td>
@@ -582,7 +582,7 @@ function drawPurchases() {
   ph.sort((a, b) => { const x = a[phSort.key], y = b[phSort.key]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y) : x - y) * phSort.dir; });
   const th = ([k, l, n]) => `<th class="${n ? "num" : ""}" aria-sort="${phSort.key === k ? (phSort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-ph="${k}">${l}${phSort.key === k ? (phSort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   $("purchases").innerHTML = ph.length
-    ? `<div class="data-table"><table class="sort-table"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>
+    ? `<div class="table-wrap"><table class="sort-table"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>
       ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num is-meso">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num is-meso">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
       </tbody></table></div>`
     : `<p class="empty">No purchases yet.</p>`;
@@ -627,7 +627,7 @@ function renderHistory() {
   if (sel) $("chart").insertAdjacentHTML("beforeend", pointsTable(sel, { format: meso, valueHeader: "Price", noteHeader: "Against what you paid" }));
   drawPurchases();
   $("imports").innerHTML = state.snapshots.length
-    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
+    ? `<div class="table-wrap"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
       ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>
         <td class="num">${s.rates?.USD ? `$${esc(per1k(s.rates.USD).toPrecision(4))}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${esc(per1k(s.rates.EUR).toPrecision(4))}` : "—"}</td>
         <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate="${esc(s.taken_at)}" title="Set this import's money rates">Rates</button>
@@ -722,7 +722,7 @@ async function renderRanking() {
   const board = (title, tip, get, fmt) => {
     const list = rows.filter((r) => get(r) != null).sort((a, b) => get(b) - get(a));
     return `<div class="rank-board"><h3 class="rank-board__title" title="${esc(tip)}">${esc(title)}</h3>
-      ${list.length ? `<ol class="rank-list">${list.map((r, i) => `<li class="${r.pl.id === state.profile ? "is-me" : ""}">
+      ${list.length ? `<ol class="rank-list rank-list--card">${list.map((r, i) => `<li class="rank-item ${r.pl.id === state.profile ? "is-me" : ""}">
         <span class="rank-pos rank-pos--${i + 1}">${i + 1}</span><span class="avatar">${avatarHtml(r.pl, 144)}</span>
         <span class="rank-who"><span class="strong">${esc(r.pl.name)}</span>${r.pl.discord ? `<span class="small muted">@${esc(r.pl.discord)}</span>` : ""}</span>
         <span class="rank-val">${fmt(r)}</span></li>`).join("")}</ol>` : `<p class="small muted">No data for this period yet.${per !== "total" ? " It needs an import from that long ago." : ""}</p>`}</div>`;
