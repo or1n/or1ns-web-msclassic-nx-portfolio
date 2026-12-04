@@ -16,7 +16,7 @@ import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
 import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries,
-  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, mergeStacks, performance,
+  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance,
 } from "./core.js";
 
 const $ = (id) => document.getElementById(id);
@@ -121,7 +121,8 @@ async function load(profileId = null) {
 
 // ---------- shared bits ----------
 function itemByName(name) { return state.catalog.items.find((i) => i.name === name); }
-function crateText(c) { return crateLabel(c); }
+// the release date is its own parameter (shown as a tag), so a date in brackets is dropped from the name: "Mystery Fashion Crate (Nov 18)" -> "Mystery Fashion Crate"
+function crateText(c) { return crateLabel(c).replace(/ *[(][A-Za-z]+[.]? [0-9]{1,2}[)]/, "").replace(/, *[A-Za-z]+[.]? [0-9]{1,2}[)]/, ")").trim(); }
 const cur = () => state.settings.currency;
 const nxPer = () => (cur() === "EUR" ? state.settings.nx_per_eur || eurNxFromUsd() : state.settings.nx_per_usd || 1000);
 function eurNxFromUsd() {
@@ -229,7 +230,7 @@ function pfCell(c, r) {
 function groupCell(c, node, { open }) {
   const t = node.totals;
   switch (c.key) {
-    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>`;
+    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>${releaseLabel(node.crate) ? ` <span class="release-tag" title="Release date of this crate">${esc(releaseLabel(node.crate))}</span>` : ""}`;
     case "crate": return `<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
     case "qty": return `<span class="strong">${t.qty}</span>`;
     case "costTotal": return esc(meso(t.cost));
@@ -717,6 +718,7 @@ function setView(view) {
   state.view = view;
   // the Ranking tab sits in its own group at the top: keep both groups' highlight in step
   document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = t.dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
+  const hb = document.getElementById("history-btn"); if (hb) { hb.textContent = view === "history" ? "Inventory" : "History"; hb.setAttribute("aria-pressed", String(view === "history")); }
   if (view === "ranking") renderRanking();
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
 }
@@ -734,6 +736,7 @@ function renderAll() {
 function bind() {
   initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
   initTabs($("tabs"), setView);
+  document.getElementById("history-btn")?.addEventListener("click", () => setView(state.view === "history" ? "inventory" : "history"));
   initTooltips();
   initFeedback();
   initPanels("cash-panels");

@@ -126,7 +126,13 @@ export function byCrate(rows) {
     if (!groups.has(key)) groups.set(key, { key, crate: r.crate, rows: [] });
     groups.get(key).rows.push(r);
   }
-  return [...groups.values()].map((g) => ({ ...g, totals: totals(g.rows) })).sort((a, b) => (b.totals.value ?? -1) - (a.totals.value ?? -1));
+  return [...groups.values()].map((g) => ({ ...g, totals: totals(g.rows) })).sort((a, b) => (crateStart(b.crate) || "").localeCompare(crateStart(a.crate) || "") || (b.totals.value ?? -1) - (a.totals.value ?? -1));   // newest crate first (by release date), crates without a date last
+}
+/** A release date for display: "Oct 6 '26". */
+export function releaseLabel(crate) {
+  const d = crateStart(crate); if (!d) return "";
+  const [y, m, day] = d.split("-").map(Number);
+  return `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1]} ${day} '${String(y).slice(2)}`;
 }
 
 /**

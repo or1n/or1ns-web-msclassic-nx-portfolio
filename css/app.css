@@ -181,3 +181,7 @@ body.no-money .money-only { display: none !important; }
 .cursor-size { display: inline-flex; align-items: center; gap: 6px; }
 .cursor-size input { width: 72px; }
 .cursor-size output { min-width: 3.2em; text-align: right; }
+
+.release-tag { display: inline-block; padding: 0 .45rem; font-size: var(--text-xs); font-weight: 700; letter-spacing: .03em; color: var(--info); background: var(--info-bg); border: var(--border-w) solid currentColor; font-variant-numeric: tabular-nums; }
+
+.release-tag { padding: 0 .35rem; font-size: .68rem; line-height: 1.5; white-space: nowrap; vertical-align: middle; margin-left: var(--space-2); }
