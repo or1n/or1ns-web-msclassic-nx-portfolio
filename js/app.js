@@ -298,8 +298,7 @@ function renderPortfolio() {
   const tree = state.group
     ? byCrate(rows).map((g) => ({ kind: "group", id: g.key, name: crateText(g.crate), crate: g.crate, totals: g.totals, children: g.rows.map(leaf) }))
     : rows.map(leaf);
-  host.innerHTML = treeTableHtml({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory" });
-  host.querySelector("table").classList.add("pf-table");
+  host.innerHTML = treeTableHtml({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory", tableClass: "pf-table sort-table--rows" });
   // only your own order can be dragged (a sorted list has no place to drop into)
   host.querySelectorAll("tr.tt-row--item").forEach((tr) => { tr.draggable = !state.sort.column; tr.tabIndex = 0; });
   $("pf-hint").hidden = false;

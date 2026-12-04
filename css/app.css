@@ -111,7 +111,6 @@ body.no-money .money-only { display: none !important; }
 .add-date-pick { width: auto; }
 
 /* one line per row: every item row has the same height; extra details live in tooltips */
-.pf-table td { height: var(--row-icon); padding-top: 0; padding-bottom: 0; white-space: nowrap; vertical-align: middle; }
 .one-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item-cell > .link-btn { flex: 1 1 auto; }
 .note-dot { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); }
