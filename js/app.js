@@ -111,6 +111,20 @@ const market = () => {
   if (marketMemo?.key !== key) marketMemo = { key, list: [...state.snapshots, ...HISTORY].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) };
   return marketMemo.list;
 };
+// The hub (nexon.com sale and rates pages) is the authority on when each crate ran and what it can give, and at what rate.
+async function applyHubCrates() {
+  try {
+    const r = await fetch("http://127.0.0.1:8770/api/crate-index", { cache: "no-store" });
+    if (!r.ok) return;
+    const idx = await r.json();
+    for (const run of idx.crates) {
+      const c = state.catalog.crates.find((x) => x.id === run.catalog_id); if (!c) continue;
+      c.start_iso = (run.start || "").slice(0, 10) || c.start_iso; c.end_iso = (run.end || "").slice(0, 10) || null; c.hub = { rates_url: run.rates_url, sale_url: run.url };
+      for (const it of run.items) { const m = c.items.find((x) => x.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === it.name.toLowerCase().replace(/[^a-z0-9]+/g, "")); if (m && it.rate != null) { m.rate = it.rate * 100; m.rate_source = it.rate_source || "nexon"; } }
+    }
+    renderAll();
+  } catch { /* hub off: the catalog's own dates stay */ }
+}
 async function loadHubHistory() {
   try {
     const names = [...new Set(state.holdings.map((h) => h.name))];
@@ -137,7 +151,7 @@ async function load(profileId = null) {
   if (state.holdings.length !== s.holdings.length) saveQuiet();
   Object.assign(state.settings, s.settings || {});
   state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
-  loadHubHistory();
+  loadHubHistory(); applyHubCrates();
 }
 
 // ---------- shared bits ----------
@@ -589,7 +603,7 @@ function renderHistory() {
   let series;
   if (state.histBy === "crate") {
     const groups = new Map(); for (const h of state.holdings) { const c = crateOf(h); const k = c ? crateLabel(c) : "Other"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
-    series = [...groups.entries()].map(([name, hs], i) => ({ key: name, name, color: CHART_COLORS[i % CHART_COLORS.length], points: keep(portfolioSeries(hs, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true)).map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) }));
+    series = [...groups.entries()].map(([name, hs], i) => ({ key: name, name, color: CHART_COLORS[i % CHART_COLORS.length], points: keep(portfolioSeries(hs, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true)).map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) })).filter((x) => x.points.length);
   } else if (state.histBy === "items") {
     const crates = [...new Set(state.holdings.map((h) => { const c = crateOf(h); return c ? c.id : "other"; }))];
     series = state.holdings.map((h) => {

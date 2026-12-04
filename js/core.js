@@ -24,6 +24,7 @@ export function latestPrices(snapshots) {
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 /** First day of a crate's sale window ("Tuesday, October 6, 2026 (…) - …") as YYYY-MM-DD; year 2026 when the post leaves it out. */
 export function crateStart(crate) {
+  if (crate?.start_iso) return crate.start_iso;                       // the hub knows the real day (from nexon.com)
   const m = String(crate?.window || "").match(/([A-Z][a-z]+)\s+(\d{1,2})(?:,\s*(\d{4}))?/);
   const mo = m && MONTHS[m[1].slice(0, 3).toLowerCase()];
   if (!mo) return null;
