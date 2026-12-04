@@ -10,7 +10,7 @@ import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { treeTableHtml } from "/shared/js/tree-table.mjs";
-import { renderSeriesChart } from "/shared/js/chart.mjs";
+import { renderSeriesChart, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
@@ -556,21 +556,54 @@ function renderCrates() {
   }).join("");
 }
 
-// ---------- history ----------
-function renderHistory() {
-  const series = portfolioSeries(state.holdings, market(), cur());
-  const moneyMode = state.hist === "money";
-  const pts = series.filter((p) => (moneyMode ? p.valueFx != null : true));
-  renderSeriesChart($("chart"), [
-    { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: pts.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value })) },
-    ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: pts.map((p) => ({ t: p.t, y: p.cost })) }]),
-  ], { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, empty: moneyMode ? "Set a money rate on your imports to see this." : "Add items and import a CSV to start a history." });
+// ---------- purchases: every column sorts ----------
+const phSort = { key: "bought", dir: -1 };
+function drawPurchases() {
   const ph = purchaseHistory(state.holdings, market(), (h) => cratesOf(state.catalog, h.name)[0]);
+  const cols = [["name", "Item"], ["qty", "Qty", 1], ["bought", "Bought"], ["paid", "Paid", 1], ["now", "Worth now", 1], ["pl", "Gain", 1], ["pct", "%", 1], ["day", "Day", 1], ["week", "Week", 1], ["month", "Month", 1]];
+  ph.sort((a, b) => { const x = a[phSort.key], y = b[phSort.key]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y) : x - y) * phSort.dir; });
+  const th = ([k, l, n]) => `<th class="${n ? "num" : ""}" aria-sort="${phSort.key === k ? (phSort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-ph="${k}">${l}${phSort.key === k ? (phSort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
   $("purchases").innerHTML = ph.length
-    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Qty</th><th>Bought</th><th class="num">Paid</th><th class="num">Worth now</th><th class="num">Gain</th><th class="num">%</th><th class="num">Day</th><th class="num">Week</th><th class="num">Month</th></tr></thead><tbody>
-      ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
+    ? `<div class="data-table"><table class="sort-table"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>
+      ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num is-meso">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num is-meso">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
       </tbody></table></div>`
     : `<p class="empty">No purchases yet.</p>`;
+}
+document.addEventListener("click", (e) => { const by = e.target.closest?.("[data-by]"), rg = e.target.closest?.("[data-range]"); if (by) { state.histBy = by.dataset.by; renderHistory(); return; } if (rg) { state.histRange = rg.dataset.range; renderHistory(); return; } const b = e.target.closest?.("[data-ph]"); if (!b) return; const k = b.dataset.ph; phSort.dir = phSort.key === k ? -phSort.dir : (k === "name" || k === "bought" ? 1 : -1); phSort.key = k; drawPurchases(); });
+
+// ---------- history ----------
+const RANGES = [["all", "Since release"], ["90d", "3 months"], ["60d", "2 months"], ["30d", "1 month"], ["21d", "3 weeks"], ["14d", "2 weeks"], ["7d", "7 days"], ["3d", "3 days"], ["24h", "24 hours"], ["6h", "6 hours"]];
+const rangeMs = (r) => (r === "all" ? Infinity : r.endsWith("h") ? Number.parseInt(r) * 3600e3 : Number.parseInt(r) * 864e5);
+const GAME_START = "2026-10-06";   // MapleStory Classic came out on 6 October 2026: nothing earlier belongs to this game
+function renderHistory() {
+  state.histRange = state.histRange || "all"; state.histBy = state.histBy || "total";
+  const moneyMode = state.hist === "money";
+  const first = state.holdings.map((h) => h.bought_at).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")).sort()[0] || GAME_START;
+  const since = Math.max(Date.parse((first < GAME_START ? GAME_START : first) + "T00:00:00Z"), Number.isFinite(rangeMs(state.histRange)) ? Date.now() - rangeMs(state.histRange) : 0);
+  const keep = (pts) => pts.filter((p) => p.t >= since);
+  const crateOf = (h) => cratesOf(state.catalog, h.name)[0];
+  let series;
+  if (state.histBy === "crate") {
+    const groups = new Map(); for (const h of state.holdings) { const c = crateOf(h); const k = c ? crateLabel(c) : "Other"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
+    series = [...groups.entries()].map(([name, hs], i) => ({ key: name, name, color: CHART_COLORS[i % CHART_COLORS.length], points: keep(portfolioSeries(hs, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true)).map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) }));
+  } else if (state.histBy === "items") {
+    const crates = [...new Set(state.holdings.map((h) => { const c = crateOf(h); return c ? c.id : "other"; }))];
+    series = state.holdings.map((h) => {
+      const c = crateOf(h), col = CHART_COLORS[Math.max(0, crates.indexOf(c ? c.id : "other")) % CHART_COLORS.length];
+      const paid = Number(h.buy_price) || null;
+      return { key: h.id, name: h.name, color: col, points: keep(itemSeries(market(), h.name).map((p) => ({ t: Date.parse(p.t), y: p.price, note: paid ? `${p.price >= paid ? "+" : ""}${Math.round((p.price / paid - 1) * 100)}% against the ${meso(paid)} you paid` : "" }))) };
+    }).filter((x) => x.points.length);
+  } else {
+    const all = portfolioSeries(state.holdings, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true));
+    series = [
+      { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: keep(all.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) },
+      ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.cost }))) }]),
+    ];
+  }
+  $("hist-controls").innerHTML = `<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => `<button type="button" class="seg__btn${state.histBy === k ? " is-active" : ""}" data-by="${k}" aria-pressed="${state.histBy === k}">${l}</button>`).join("")}</div>
+    <div class="seg seg--wrap" role="group" aria-label="Period">${RANGES.map(([k, l]) => `<button type="button" class="seg__btn${state.histRange === k ? " is-active" : ""}" data-range="${k}" aria-pressed="${state.histRange === k}">${l}</button>`).join("")}</div>`;
+  renderSeriesChart($("chart"), series, { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, dots: state.histBy === "items" ? true : undefined, empty: moneyMode ? "Set a money rate on your imports to see this." : "No prices in this period yet. Import a CSV, or let the extension capture prices while you browse." });
+  drawPurchases();
   $("imports").innerHTML = state.snapshots.length
     ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
       ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>
