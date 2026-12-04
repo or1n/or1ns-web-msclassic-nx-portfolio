@@ -103,6 +103,26 @@ function change(label, fn) {
 }
 const saveSettings = () => api("/api/settings", state.settings);
 
+// Price history from the hub (cozy.markets sales and snapshots, meso.watch sold lists), as one synthetic import a day. Never saved with your imports.
+let HISTORY = [], marketMemo = null;
+const market = () => {
+  if (!HISTORY.length) return state.snapshots;
+  const key = state.snapshots.length + ":" + HISTORY.length;
+  if (marketMemo?.key !== key) marketMemo = { key, list: [...state.snapshots, ...HISTORY].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) };
+  return marketMemo.list;
+};
+async function loadHubHistory() {
+  try {
+    const names = [...new Set(state.holdings.map((h) => h.name))];
+    if (!names.length) return;
+    const r = await fetch("http://127.0.0.1:8770/api/history-batch?names=" + encodeURIComponent(names.join("|")), { cache: "no-store" });
+    if (!r.ok) return;
+    const { series } = await r.json(), days = new Map();
+    for (const [name, pts] of Object.entries(series || {})) for (const p of pts) { if (!days.has(p.t)) days.set(p.t, []); days.get(p.t).push({ name, typical: p.price, sales: p.n }); }
+    HISTORY = [...days.entries()].map(([d, items]) => ({ taken_at: d + "T12:00:00.000Z", source: "hub-history", synthetic: true, items, rates: {} }));
+    marketMemo = null; renderAll();
+  } catch { /* hub off: only your imports are used */ }
+}
 async function load(profileId = null) {
   const [catalog, s] = await Promise.all([
     state.catalog || fetch("data/catalog.json").then((r) => r.json()),
@@ -117,6 +137,7 @@ async function load(profileId = null) {
   if (state.holdings.length !== s.holdings.length) saveQuiet();
   Object.assign(state.settings, s.settings || {});
   state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
+  loadHubHistory();
 }
 
 // ---------- shared bits ----------
@@ -133,7 +154,7 @@ function eurNxFromUsd() {
 
 function renderInfo() {
   const last = state.snapshots[state.snapshots.length - 1];
-  const prices = latestPrices(state.snapshots);
+  const prices = latestPrices(market());
   $("last-import").textContent = last
     ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (${last.source || "meso.watch"})`
     : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
@@ -169,14 +190,14 @@ const PF_COLS = [
 ];
 
 function pfRows() {
-  let rows = valueRows(state.holdings, state.catalog, state.snapshots, cur());
+  let rows = valueRows(state.holdings, state.catalog, market(), cur());
   const q = state.pfFilter.trim().toLowerCase();
   if (q) rows = rows.filter((r) => r.item.name.toLowerCase().includes(q) || crateText(r.crate).toLowerCase().includes(q) || (r.h.note || "").toLowerCase().includes(q));
   return state.sort.column ? sortHoldingRows(rows, state.sort.column, state.sort.dir) : sortHoldingRows(rows, "order", 1);
 }
 
 function renderSummary() {
-  const rows = valueRows(state.holdings, state.catalog, state.snapshots, cur());
+  const rows = valueRows(state.holdings, state.catalog, market(), cur());
   const t = totals(rows);
   const r = newestRate(state.snapshots, cur());
   const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
@@ -324,7 +345,7 @@ function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crat
 }
 
 async function addDialog(preset = "") {
-  const prices = latestPrices(state.snapshots);
+  const prices = latestPrices(market());
   const options = state.catalog.items.map((i) => `<option value="${esc(i.name)}"></option>`).join("");
   const ok = await ask({
     title: "Add an item",
@@ -357,7 +378,7 @@ async function addDialog(preset = "") {
 }
 
 function quickAdd(name) {
-  const p = latestPrices(state.snapshots).get(name);
+  const p = latestPrices(market()).get(name);
   let id;
   // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount
   const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
@@ -400,7 +421,7 @@ const MK_COLS = [
 ];
 
 function marketRows() {
-  const prices = latestPrices(state.snapshots);
+  const prices = latestPrices(market());
   const owned = new Map();
   for (const h of state.holdings) owned.set(h.name, (owned.get(h.name) || 0) + (Number(h.qty) || 0));
   return state.catalog.items.map((i) => {
@@ -447,8 +468,8 @@ function renderCrateFilter() {
 /** One item's price over your imports, with a link to look it up on meso.watch yourself. */
 async function itemInfo(name) {
   const item = itemByName(name);
-  const series = itemSeries(state.snapshots, name);
-  const p = latestPrices(state.snapshots).get(name);
+  const series = itemSeries(market(), name);
+  const p = latestPrices(market()).get(name);
   const crates = (item?.crates || []).map((id) => state.catalog.crates.find((c) => c.id === id)).filter(Boolean);
   const owned = state.holdings.filter((h) => h.name === name).reduce((s, h) => s + (Number(h.qty) || 0), 0);
   const first = series[0]?.price, last = series[series.length - 1]?.price;
@@ -486,7 +507,7 @@ function crateMoney(stats) {
 }
 
 function renderCrates() {
-  const all = crateStats(state.catalog, state.snapshots, state.holdings);
+  const all = crateStats(state.catalog, market(), state.holdings);
   const rows = all.map((s) => ({ s, m: crateMoney(s) }));
   const { column, dir } = state.crateSort;
   const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => x.s.perNx, coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
@@ -537,14 +558,14 @@ function renderCrates() {
 
 // ---------- history ----------
 function renderHistory() {
-  const series = portfolioSeries(state.holdings, state.snapshots, cur());
+  const series = portfolioSeries(state.holdings, market(), cur());
   const moneyMode = state.hist === "money";
   const pts = series.filter((p) => (moneyMode ? p.valueFx != null : true));
   renderSeriesChart($("chart"), [
     { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: pts.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value })) },
     ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: pts.map((p) => ({ t: p.t, y: p.cost })) }]),
   ], { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, empty: moneyMode ? "Set a money rate on your imports to see this." : "Add items and import a CSV to start a history." });
-  const ph = purchaseHistory(state.holdings, state.snapshots, (h) => cratesOf(state.catalog, h.name)[0]);
+  const ph = purchaseHistory(state.holdings, market(), (h) => cratesOf(state.catalog, h.name)[0]);
   $("purchases").innerHTML = ph.length
     ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Qty</th><th>Bought</th><th class="num">Paid</th><th class="num">Worth now</th><th class="num">Gain</th><th class="num">%</th><th class="num">Day</th><th class="num">Week</th><th class="num">Month</th></tr></thead><tbody>
       ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
@@ -642,7 +663,7 @@ async function renderRanking() {
   let players;
   try { players = (await api("/api/ranking")).players; } catch (e) { host.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
   const per = state.rankPeriod;
-  const rows = players.map((pl) => ({ pl, perf: performance(pl.holdings, state.snapshots, per), items: pl.holdings.reduce((s, h) => s + (Number(h.qty) || 0), 0) }));
+  const rows = players.map((pl) => ({ pl, perf: performance(pl.holdings, market(), per), items: pl.holdings.reduce((s, h) => s + (Number(h.qty) || 0), 0) }));
   const board = (title, tip, get, fmt) => {
     const list = rows.filter((r) => get(r) != null).sort((a, b) => get(b) - get(a));
     return `<div class="rank-board"><h3 class="rank-board__title" title="${esc(tip)}">${esc(title)}</h3>
