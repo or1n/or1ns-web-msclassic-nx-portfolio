@@ -13,7 +13,7 @@ import { createBuildToken } from "../../../shared/node/build-token.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
-const DATA = resolve(ROOT, "..", "..", "data", "cash-portfolio-market");
+const DATA = resolve(ROOT, "..", "hub", "data", "cash-portfolio-market");
 const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "portfolio.json"), settings: join(DATA, "settings.json") };
 const PORT = Number(process.env.PORT) || 8766;
 const HEADER = "x-cash-app";

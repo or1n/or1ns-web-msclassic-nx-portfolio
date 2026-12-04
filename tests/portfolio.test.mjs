@@ -4,8 +4,8 @@ import { readCashCsv, parseNumber } from "../js/csv.js";
 import { buildSnapshot, valueRows, totals, byCrate, crateStats, rateAt, portfolioSeries, sortHoldingRows, moveHolding, chanceAtLeast, latestPrices } from "../js/core.js";
 
 // The crate catalog is game data: it lives in the shared data repo (msclassic/data), next to the apps.
-const catalogFile = new URL("../../../data/cash-portfolio-market/catalog.json", import.meta.url);
-const catalog = await readFile(catalogFile, "utf8").then(JSON.parse).catch(() => { console.log("skipped: msclassic/data is not checked out (git clone --recurse-submodules)"); process.exit(0); });
+const catalogFile = new URL("../../hub/data/cash-portfolio-market/catalog.json", import.meta.url);
+const catalog = await readFile(catalogFile, "utf8").then(JSON.parse).catch(() => { console.log("skipped: the wiki repo (apps/hub) is not checked out (git clone --recurse-submodules)"); process.exit(0); });
 const csv = await readFile(new URL("./fixture-cash.csv", import.meta.url), "utf8");
 
 // CSV
