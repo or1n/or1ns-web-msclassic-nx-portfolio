@@ -15,7 +15,7 @@ import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
 import {
-  CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries,
+  CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory,
   sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance,
 } from "./core.js";
 
@@ -544,6 +544,12 @@ function renderHistory() {
     { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: pts.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value })) },
     ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: pts.map((p) => ({ t: p.t, y: p.cost })) }]),
   ], { unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, empty: moneyMode ? "Set a money rate on your imports to see this." : "Add items and import a CSV to start a history." });
+  const ph = purchaseHistory(state.holdings, state.snapshots, (h) => cratesOf(state.catalog, h.name)[0]);
+  $("purchases").innerHTML = ph.length
+    ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Qty</th><th>Bought</th><th class="num">Paid</th><th class="num">Worth now</th><th class="num">Gain</th><th class="num">%</th><th class="num">Day</th><th class="num">Week</th><th class="num">Month</th></tr></thead><tbody>
+      ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="empty">No purchases yet.</p>`;
   $("imports").innerHTML = state.snapshots.length
     ? `<div class="data-table"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
       ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>

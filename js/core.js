@@ -289,3 +289,28 @@ export function buildSnapshot(rows, { takenAt = new Date(), rates = {} } = {}) {
     })),
   };
 }
+
+/**
+ * Every purchase on its own line, with what it did over time: paid, worth now, gain, and the market change of that
+ * item over the last day / week / month (from your imports). Newest purchase first.
+ * -> [{ id, name, qty, bought, paid, now, pl, pct, day, week, month, days }]
+ */
+export function purchaseHistory(holdings, snapshots, catalogCrate = () => null) {
+  const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  const lastAt = list.length ? list[list.length - 1].taken_at : null;
+  const change = (name, days) => {
+    if (!lastAt) return null;
+    const then = new Date(Date.parse(lastAt) - days * 864e5).toISOString();
+    const a = priceAt(list, name, then), b = priceAt(list, name, lastAt);
+    return a != null && b != null && a ? (b - a) / a : null;
+  };
+  return holdings.map((h) => {
+    const qty = Number(h.qty) || 0;
+    const bought = boughtDate(h, catalogCrate(h));
+    const now = lastAt ? priceAt(list, h.name, lastAt) : null;
+    const paid = h.buy_price != null ? Number(h.buy_price) * qty : null;
+    const pl = now != null && paid != null ? now * qty - paid : null;
+    return { id: h.id, name: h.name, qty, bought, paid, now: now != null ? now * qty : null, pl, pct: pl != null && paid ? pl / paid : null,
+      day: change(h.name, 1), week: change(h.name, 7), month: change(h.name, 30), days: bought ? Math.floor((Date.now() - Date.parse(bought)) / 864e5) : null };
+  }).sort((a, b) => (b.bought || "").localeCompare(a.bought || ""));
+}
