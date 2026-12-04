@@ -338,6 +338,10 @@ export function parseMeso(raw) {
 }
 
 function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crate = null, note = "" }) {
+  // an item of a crate that is not released yet cannot have been bought
+  const cr = crate ? state.catalog.crates.find((c) => c.id === crate) : cratesOf(state.catalog, name)[0];
+  const start = cr ? crateStart(cr) : null;
+  if (start && start > today()) { toast(`${name} is from ${crateLabel(cr)}, released ${start}: not added yet.`, { tone: "warn" }); return null; }
   const order = state.holdings.reduce((m, h) => Math.max(m, h.order ?? 0), -1) + 1;
   const id = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   state.holdings.push({ id, name, qty, buy_price, bought_at, crate: crate || cratesOf(state.catalog, name)[0]?.id || null, note, order });
