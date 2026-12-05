@@ -125,7 +125,14 @@ async function applyHubCrates() {
     renderAll();
   } catch { /* hub off: the catalog's own dates stay */ }
 }
+/** Drift the hub measured (per day), as a lookup from a time to the index level; null until the hub answers. */
+let INFL = null;
+const inflAt = (ms) => { if (!INFL?.days?.length) return null; const t = new Date(ms).toISOString().slice(0, 10); let v = INFL.days[0].index; for (const d of INFL.days) { if (d.t > t) break; v = d.index; } return v; };
+async function loadInflation() {
+  try { const r = await fetch("http://127.0.0.1:8770/api/inflation", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
+}
 async function loadHubHistory() {
+  loadInflation();
   try {
     const names = [...new Set(state.holdings.map((h) => h.name))];
     if (!names.length) return;
@@ -616,9 +623,10 @@ function renderHistory() {
     series = [
       { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: keep(all.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) },
       ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.cost }))) }]),
+      ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => { const a0 = inflAt(all[0].t), a1 = inflAt(p.t); return a0 && a1 ? { t: p.t, y: p.cost * a1 / a0 } : null; }).filter(Boolean)) }]),
     ];
   }
-  $("hist-controls").innerHTML = `<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => `<button type="button" class="seg__btn${state.histBy === k ? " is-active" : ""}" data-by="${k}" aria-pressed="${state.histBy === k}">${l}</button>`).join("")}</div>
+  $("hist-controls").innerHTML = (INFL ? `<p class="small muted" title="Measured from ${esc(INFL.why)}. Confidence: ${esc(INFL.confidence)}.">Market drift: about ${(INFL.perDay * 100).toFixed(2)}% a day (${(INFL.perMonth * 100).toFixed(0)}% a month), ${esc(INFL.confidence)} confidence. An item only really gains if it beats this.</p>` : "") + `<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => `<button type="button" class="seg__btn${state.histBy === k ? " is-active" : ""}" data-by="${k}" aria-pressed="${state.histBy === k}">${l}</button>`).join("")}</div>
     <div class="seg seg--wrap" role="group" aria-label="Period">${RANGES.map(([k, l]) => `<button type="button" class="seg__btn${state.histRange === k ? " is-active" : ""}" data-range="${k}" aria-pressed="${state.histRange === k}">${l}</button>`).join("")}</div>`;
   const pick = state.histBy === "total" ? null : (key) => { if (state.histBy === "crate") { state.histOff = state.histOff || new Set(); state.histOff.has(key) ? state.histOff.delete(key) : state.histOff.add(key); } else state.histSel = String(state.histSel) === key ? null : key; renderHistory(); };
   renderSeriesChart($("chart"), series, { dense: true, thin: true, onSeriesClick: pick, off: state.histBy === "crate" ? (state.histOff || new Set()) : null, focus: state.histBy === "items" ? state.histSel : null, xMin: since, xMax: Date.now(), unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, dots: state.histBy === "items" ? true : undefined, empty: moneyMode ? "Set a money rate on your imports to see this." : "No prices in this period yet. Import a CSV, or let the extension capture prices while you browse." });
