@@ -48,8 +48,7 @@ function cleanHolding(h, i) {
 }
 
 // ---------- profiles: one portfolio per in-game name, each with an optional picture ----------
-const UDIR = userDataDir({ suite: "MSClassicSuite", app: "nx-portfolio", legacy: [join(DATA, "profiles.json"), join(DATA, "profiles")] });   // your portfolios live in %LOCALAPPDATA%MSClassicSuite
-x-portfolio
+const UDIR = userDataDir({ suite: "MSClassicSuite", app: "nx-portfolio", legacy: [join(DATA, "profiles.json"), join(DATA, "profiles")] });   // your portfolios live in your AppData (MSClassicSuite, nx-portfolio)
 const STORE = { suite: "MSClassicSuite", app: "nx-portfolio", dir: UDIR }; startMirror(STORE);
 const PROFILES = join(UDIR, "profiles.json");
 const PDIR = join(UDIR, "profiles");
