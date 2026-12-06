@@ -12,7 +12,6 @@ import { ask } from "/shared/js/dialog.mjs";
 import { treeTableHtml } from "/shared/js/tree-table.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
-import { nxMath } from "http://127.0.0.1:8770/formulas/math/nx.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
@@ -1095,5 +1094,5 @@ function mountSource() {
   } catch (e) {
     toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
   }
-  addMathPanel({ render: nxMath });
+  import("http://127.0.0.1:8770/formulas/math/nx.mjs").then((m) => addMathPanel({ render: m.nxMath })).catch(() => {});   // from the hub; the app works without it
 })();
