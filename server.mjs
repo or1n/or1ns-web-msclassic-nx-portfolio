@@ -5,6 +5,7 @@
 // Run:   node server.mjs      then open http://localhost:8766
 import { createServer } from "node:http";
 import { shield } from "../../../shared/node/guard.mjs";
+import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,8 +48,11 @@ function cleanHolding(h, i) {
 }
 
 // ---------- profiles: one portfolio per in-game name, each with an optional picture ----------
-const PROFILES = join(DATA, "profiles.json");
-const PDIR = join(DATA, "profiles");
+const UDIR = userDataDir({ suite: "MSClassicSuite", app: "nx-portfolio", legacy: [join(DATA, "profiles.json"), join(DATA, "profiles")] });   // your portfolios live in %LOCALAPPDATA%MSClassicSuite
+x-portfolio
+const STORE = { suite: "MSClassicSuite", app: "nx-portfolio", dir: UDIR }; startMirror(STORE);
+const PROFILES = join(UDIR, "profiles.json");
+const PDIR = join(UDIR, "profiles");
 const AVATAR_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 const slugId = (name) => name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32);
 const cleanName = (v) => str(v, 24).replace(/[\u0000-\u001f<>]/g, "").trim();
@@ -224,6 +228,7 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${PORT}`);
     if (url.pathname === "/__build") { res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); return res.end(JSON.stringify({ token: await buildToken() })); }
     if (url.pathname === "/__pid") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ pid: process.pid, name: "cash" })); }
+    if (url.pathname.startsWith("/api/storage") && await storageRoutes(req, res, url.pathname, STORE, { send: (r, st, b) => send(r, st, b), readJson })) return;
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
     if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }
     if (url.pathname.startsWith("/shared/")) {
