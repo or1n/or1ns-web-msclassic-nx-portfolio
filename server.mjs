@@ -4,6 +4,7 @@
 //
 // Run:   node server.mjs      then open http://localhost:8766
 import { createServer } from "node:http";
+import { shield } from "../../../shared/node/guard.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -216,6 +217,7 @@ async function api(req, res, url) {
 
 const buildToken = createBuildToken([ROOT, SHARED]);
 const server = createServer(async (req, res) => {
+  if (shield(req, res)) return;   // privacy headers, robots.txt, no scrapers, human-pace limit for anyone but this PC
   try {
     const blocked = guard(req, { port: PORT, header: HEADER });
     if (blocked) return send(res, 403, { error: blocked });
