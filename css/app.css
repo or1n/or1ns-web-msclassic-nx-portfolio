@@ -146,3 +146,6 @@ body.no-money .money-only { display: none !important; }
 .cur-btn .coin-ico { width: 16px; height: 16px; display: block; }
 
 
+
+/* the date picker is opened from the Date button, not shown as its own field */
+.add-date-pick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

@@ -800,8 +800,9 @@ function syncAddDate() {
   const a = prefs().add_date;
   const mode = /^\d{4}/.test(a) ? "date" : a;
   document.querySelectorAll(".add-date").forEach((x) => { const on = x.dataset.addDate === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
-  $("add-date-pick").hidden = mode !== "date";
-  if (mode === "date") $("add-date-pick").value = a;
+  // one control: the Date button shows the chosen date; the picker is kept (invisible) and opens from that button
+  const pick = $("add-date-pick"); pick.hidden = false; if (mode === "date") pick.value = a;
+  const db = document.querySelector(".add-date[data-add-date=\"date\"]"); if (db) db.textContent = mode === "date" ? "Date · " + a : "Date";
 }
 
 function setView(view) {
