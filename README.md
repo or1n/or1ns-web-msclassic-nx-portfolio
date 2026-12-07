@@ -33,7 +33,7 @@ Node.js server, vanilla JavaScript on the shared UI.
 | Repo | Relation |
 | --- | --- |
 | [or1ns-web-hub](https://github.com/or1n/or1ns-web-hub) | umbrella: links every repo as a submodule |
-| [or1ns-web-hub-shared](https://github.com/or1n/or1ns-web-hub-shared) | used by this repo |
+| [or1ns-web-shared](https://github.com/or1n/or1ns-web-shared) | used by this repo |
 | [or1ns-web-msclassic-hub](https://github.com/or1n/or1ns-web-msclassic-hub) | used by this repo |
 
 ## Thanks and credits
