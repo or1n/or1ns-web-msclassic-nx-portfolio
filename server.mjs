@@ -48,7 +48,9 @@ function cleanHolding(h, i) {
 }
 
 // ---------- profiles: one portfolio per in-game name, each with an optional picture ----------
-const UDIR = userDataDir({ suite: "MSClassicSuite", app: "nx-portfolio", legacy: [join(DATA, "profiles.json"), join(DATA, "profiles")] });   // your portfolios live in your AppData (MSClassicSuite, nx-portfolio)
+// Your portfolios: one copy, in the shared user data folder (work-files/userdata/MSClassicSuite/nx-portfolio). The hub reads the same files;
+// the market data (prices, history, settings) is the hub's own (hub/data/cash-portfolio-market). Nothing is kept twice.
+const UDIR = userDataDir({ suite: "MSClassicSuite", app: "nx-portfolio" });
 const STORE = { suite: "MSClassicSuite", app: "nx-portfolio", dir: UDIR }; startMirror(STORE);
 const PROFILES = join(UDIR, "profiles.json");
 const PDIR = join(UDIR, "profiles");
