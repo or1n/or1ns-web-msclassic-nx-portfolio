@@ -132,8 +132,20 @@ const inflAt = (ms) => { if (!INFL?.days?.length) return null; const t = new Dat
 async function loadInflation() {
   try { const r = await fetch("http://127.0.0.1:8770/api/inflation", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
 }
+/** Per item from the hub: worn (ClassicRank), sold ever, volume, NX rate, 30-day forecast and buy / hold / sell. */
+let INS = new Map(), INS_META = null;
+async function loadInsights() {
+  try { const r = await fetch("http://127.0.0.1:8770/api/cash-insights", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderAll(); } catch { /* hub off: no insight columns */ }
+}
+const ins = (name) => INS.get(name) || null;
+const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
+function adviceHtml(x) {
+  if (!x?.action) return `<span class="muted small">—</span>`;
+  const tip = `Score ${x.score}/100 against the average Cash Shop item. Forecast 30 days: ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}% (${meso(x.predict_30d)}). Worn ${num0(x.worn)} (7 days ${num0(x.worn_7d)}), ever listed ${num0(x.listed_now)}, sold ${num0(x.sold_total)}.`;
+  return `<span class="badge badge--delta ${x.action === "buy" ? "up" : x.action === "sell" ? "down" : ""}" title="${esc(tip)}">${x.action} · ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}%</span>`;
+}
 async function loadHubHistory() {
-  loadInflation();
+  loadInflation(); loadInsights();
   try {
     const names = [...new Set(state.holdings.map((h) => h.name))];
     if (!names.length) return;
@@ -206,6 +218,8 @@ const PF_COLS = [
   { key: "value", label: "Worth", width: "88px", cls: "num", tip: "Price now × amount." },
   { key: "pl", label: "Gain", width: "92px", cls: "num", tip: "Worth minus what you paid, in meso." },
   { key: "plPct", label: "Gain %", width: "84px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
+  { key: "worn", label: "Worn", width: "84px", cls: "num", tip: "Characters wearing it (ClassicRank, all time). A worn copy can never be traded again: it is gone from the market." },
+  { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast for this item. Hover for the numbers." },
   { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
   { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
   { key: "actions", label: "", width: "44px", cls: "c-act", tip: "" },
@@ -215,6 +229,7 @@ function pfRows() {
   let rows = valueRows(state.holdings, state.catalog, market(), cur());
   const q = state.pfFilter.trim().toLowerCase();
   if (q) rows = rows.filter((r) => r.item.name.toLowerCase().includes(q) || crateText(r.crate).toLowerCase().includes(q) || (r.h.note || "").toLowerCase().includes(q));
+  for (const r of rows) r.insight = ins(r.item.name);
   return state.sort.column ? sortHoldingRows(rows, state.sort.column, state.sort.dir) : sortHoldingRows(rows, "order", 1);
 }
 
@@ -225,7 +240,10 @@ function renderSummary() {
   const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
   const oldest = rows.filter((x) => x.buyRate).sort((a, b) => a.buyRate.taken_at.localeCompare(b.buyRate.taken_at))[0];
   const stat = (label, value, note = "", cls = "", tip = "") => `<div class="stat"${tip ? ` title="${esc(tip)}"` : ""}><div class="stat__label">${esc(label)}</div><div class="stat__value ${cls}">${value}</div>${note ? `<div class="stat__note">${note}</div>` : ""}</div>`;
+  const sells = rows.filter((x) => ins(x.item.name)?.action === "sell").length;
   $("summary").innerHTML = [
+    INS_META?.nx_rate ? stat("NX rate", `${num0(INS_META.nx_rate)} meso`, "per NX: median of the items bought with NX", "", "Price ÷ NX price over every NX item with 5+ sales") : "",
+    INS.size ? stat("To let go", String(sells), "items scoring under the Cash Shop average", sells ? "down" : "", "Advice 'sell': their forecast is under the average Cash Shop item; selling frees mesos for items that rise") : "",
     stat("Worth now", esc(meso(t.value)), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
     stat("Paid", esc(meso(t.cost)), "what you entered", "", full(t.cost)),
     stat("Gain in meso", esc(signed(t.pl, meso)), esc(pct(t.plPct)), tone(t.pl), full(t.pl)),
@@ -263,6 +281,8 @@ function pfCell(c, r) {
     case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
     case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
     case "plPct": return r.plPct == null ? "—" : `<span class="badge badge--delta ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
+    case "worn": { const x = ins(r.item.name); return x?.worn == null ? `<span class="muted">—</span>` : `<span title="${esc(`7 days ${num0(x.worn_7d)} · 1 day ${num0(x.worn_1d)} · rank ${x.worn_rank ?? "—"}`)}">${num0(x.worn)}</span>`; }
+    case "advice": return adviceHtml(ins(r.item.name));
     case "valueFx": return esc(money(r.valueFx));
     case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
@@ -443,6 +463,12 @@ const MK_COLS = [
   { key: "change", label: "24h", width: "80px", cls: "num", tip: "Price change in the last 24 hours." },
   { key: "trend", label: "7 days", width: "90px", cls: "num", tip: "Price trend over 7 days." },
   { key: "sales", label: "Sales", width: "80px", cls: "num", tip: "Sales meso.watch counted: a low count means a less reliable price." },
+  { key: "sold", label: "Sold ever", width: "90px", cls: "num", tip: "Times sold, all time: the highest of cozy.markets and meso.watch (they see mostly the same shops)." },
+  { key: "listed", label: "Listed ever", width: "90px", cls: "num", tip: "Listings cozy.markets has seen, all time." },
+  { key: "worn", label: "Worn", width: "80px", cls: "num", tip: "Characters wearing it (ClassicRank, all time): copies that can never be traded again." },
+  { key: "volume", label: "Volume", width: "90px", cls: "num", tip: "Mesos that changed hands: the biggest of the sales seen one by one, meso.watch's volume, or sold ever × median sold price." },
+  { key: "nx", label: "Meso/NX", width: "90px", cls: "num", tip: "For items bought with NX: price ÷ NX price. Against the median of all NX items: cheap or dear in mesos." },
+  { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast." },
 ];
 
 function marketRows() {
@@ -464,7 +490,7 @@ function renderMarket() {
   if (state.mkCrate === "shop") rows = rows.filter((r) => !r.crates.length);
   else if (state.mkCrate !== "all") rows = rows.filter((r) => r.i.crates.includes(state.mkCrate));
   const { column, dir } = state.mkSort;
-  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned }[column];
+  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => ins(r.i.name)?.nx_rate, advice: (r) => ins(r.i.name)?.score }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
@@ -476,7 +502,8 @@ function renderMarket() {
       <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
       <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
       <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
-      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td></tr>`).join("");
+      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
+      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num" title="${esc(x?.nx_deal || "")}">${x?.nx_rate ? `${num0(x.nx_rate)}${x.nx_deal && x.nx_deal !== "fair" ? ` <span class="small ${x.nx_deal.startsWith("cheap") ? "up" : "down"}">${x.nx_deal.startsWith("cheap") ? "cheap" : "dear"}</span>` : ""}` : "—"}</td><td>${adviceHtml(x)}</td>`)(ins(r.i.name))}</tr>`).join("");
   $("mk-table").innerHTML = rows.length
     ? `<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
     : `<p class="empty">No items match.</p>`;
