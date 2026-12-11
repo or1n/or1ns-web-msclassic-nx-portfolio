@@ -149,3 +149,6 @@ body.no-money .money-only { display: none !important; }
 
 /* the date picker is opened from the Date button, not shown as its own field */
 .add-date-pick { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Cash Inventory reader */
+.inv-cap__view canvas { max-inline-size: 100%; block-size: auto; cursor: crosshair; border: 1px solid var(--border, #8884); border-radius: 6px; }

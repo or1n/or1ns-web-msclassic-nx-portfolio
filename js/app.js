@@ -19,8 +19,9 @@ import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
 import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory,
-  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance,
+  sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance, priceOn, dateForPrice,
 } from "./core.js";
+import { mountInvCapture } from "./inv-capture.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
@@ -169,7 +170,7 @@ async function load(profileId = null) {
     state.catalog || fetch("data/catalog.json").then((r) => r.json()),
     api(`/api/state${profileId ? `?profile=${encodeURIComponent(profileId)}` : ""}`),
   ]);
-  state.catalog = catalog;
+  state.catalog = catalog; queueMicrotask(mountCapture);
   state.snapshots = s.snapshots;
   state.profiles = s.profiles || [];
   state.profile = s.profile;
@@ -182,6 +183,19 @@ async function load(profileId = null) {
 }
 
 // ---------- shared bits ----------
+// Read the in-game Cash Inventory (js/inv-capture.js): adds what the game shows and the portfolio misses
+function mountCapture() {
+  const host = $("inv-capture"); if (!host || host.dataset.on) return; host.dataset.on = "1";
+  window.__invCapture = mountInvCapture(host, {
+    items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?limit=8000"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
+    priceOn: (n, d) => priceOn(market(), n, d), dateForPrice: (n, p) => dateForPrice(market(), n, p),
+    onAdd: ({ name, qty, price, date }) => change(`add ${qty} ${name} from the game`, () => {
+      const paid = parseMeso(price || ""), day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
+      const id = addHolding({ name, qty, buy_price: paid ?? priceOn(market(), name, day) ?? null, bought_at: day });
+      const h = state.holdings.find((x) => x.id === id); if (h) { h.price_set = paid != null; h.date_set = !!date; }
+    }),
+  });
+}
 function itemByName(name) { return state.catalog.items.find((i) => i.name === name); }
 // the release date is its own parameter (shown as a tag), so a date in brackets is dropped from the name: "Mystery Fashion Crate (Nov 18)" -> "Mystery Fashion Crate"
 function crateText(c) { return crateLabel(c).replace(/ *[(][A-Za-z]+[.]? [0-9]{1,2}[)]/, "").replace(/, *[A-Za-z]+[.]? [0-9]{1,2}[)]/, ")").trim(); }
@@ -373,9 +387,9 @@ function setHolding(id, field, raw) {
     const x = state.holdings.find((y) => y.id === id);
     if (field === "qty") x.qty = Math.max(0, Math.round(Number(raw) || 0));
     else if (field === "bought_mode") x.bought_at = raw === "release" ? "release" : today();
-    else if (field === "buy_price") x.buy_price = parseMeso(raw);
-    else if (field === "bought_at") x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
-  });
+    else if (field === "buy_price") { x.buy_price = parseMeso(raw); x.price_set = x.buy_price != null; if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) x.bought_at = d; } }
+    else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) x.buy_price = Math.round(v); } }
+  });   // you only need to remember one of the two: the price paid gives the day it cost that, the day gives that day's price
 }
 
 /** "9.5M", "250k", "1,200,000" -> meso; "" -> null */

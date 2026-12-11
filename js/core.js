@@ -316,3 +316,17 @@ export function purchaseHistory(holdings, snapshots, catalogCrate = () => null) 
       day: change(h.name, 1), week: change(h.name, 7), month: change(h.name, 30), days: bought ? Math.floor((Date.now() - Date.parse(bought)) / 864e5) : null };
   }).sort((a, b) => (b.bought || "").localeCompare(a.bought || ""));
 }
+
+/** The market price of an item on a day (the latest typical price on or before it; else the first one after). */
+export function priceOn(snapshots, name, date) {
+  let before = null, after = null;
+  for (const s of snapshots) { const it = s.items.find((x) => x.name === name); if (it?.typical == null) continue; const d = s.taken_at.slice(0, 10); if (d <= date) before = it.typical; else if (after == null) after = it.typical; }
+  return before ?? after;
+}
+/** The day the market price was closest to what was paid (the latest such day when several are equally close). */
+export function dateForPrice(snapshots, name, price) {
+  const p = Number(String(price).replace(/[^\d.]/g, "")) * ({ k: 1e3, m: 1e6, b: 1e9 }[String(price).trim().slice(-1).toLowerCase()] || 1);
+  if (!(p > 0)) return null; let best = null;
+  for (const s of snapshots) { const it = s.items.find((x) => x.name === name); if (it?.typical == null) continue; const d = Math.abs(Math.log(it.typical / p)); if (!best || d <= best.d) best = { d, day: s.taken_at.slice(0, 10) }; }
+  return best?.day ?? null;
+}
