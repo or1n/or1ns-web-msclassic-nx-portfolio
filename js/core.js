@@ -198,7 +198,7 @@ export function sortHoldingRows(rows, key = "order", dir = 1) {
     order: (r) => r.h.order ?? 0, name: (r) => r.item.name.toLowerCase(), crate: (r) => crateLabel(r.crate).toLowerCase(),
     qty: (r) => r.qty, price: (r) => r.price, value: (r) => r.value, cost: (r) => (r.h.buy_price == null ? null : Number(r.h.buy_price)), costTotal: (r) => r.cost, pl: (r) => r.pl,
     plPct: (r) => r.plPct, valueFx: (r) => r.valueFx, plFx: (r) => r.plFx, bought: (r) => r.h.bought_at || "",
-    worn: (r) => r.insight?.worn ?? null, advice: (r) => r.insight?.score ?? null,
+    worn: (r) => r.insight?.worn ?? null, advice: (r) => r.insight?.score ?? null, fc: (r) => r.forecast?.gain30Pct ?? null,
   }[key] || ((r) => r.h.order ?? 0);
   return [...rows].sort((a, b) => {
     const x = get(a), y = get(b);

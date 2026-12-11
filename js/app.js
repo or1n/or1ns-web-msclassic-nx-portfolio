@@ -5,6 +5,7 @@ import { mountSourceBar } from "/shared/js/source-bar.mjs";
 import { hubPriceList, hub } from "/shared/js/hub.mjs";
 import { esc } from "/shared/js/kit.mjs";
 import { nxPer1k } from "/shared/js/bento.mjs";
+import { loadForecast, forecastCell, forecastSortValue, FORECAST_TITLE } from "/shared/js/forecast.mjs";
 import { trimImage } from "/shared/js/image.mjs";
 import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
 import { initTooltips } from "/shared/js/tooltip.mjs";
@@ -140,6 +141,10 @@ async function loadInsights() {
   try { const r = await fetch("http://127.0.0.1:8770/api/cash-insights", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderAll(); } catch { /* hub off: no insight columns */ }
 }
 const ins = (name) => INS.get(name) || null;
+// the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
+let FC = new Map();
+loadForecast({ all: true }, "http://127.0.0.1:8770").then((m) => { FC = m; renderAll(); });
+const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 function adviceHtml(x) {
   if (!x?.action) return `<span class="muted small">—</span>`;
@@ -222,6 +227,7 @@ const PF_COLS = [
   { key: "plPct", label: "Gain %", width: "84px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
   { key: "worn", label: "Worn", width: "84px", cls: "num", tip: "Characters wearing it (ClassicRank, all time). A worn copy can never be traded again: it is gone from the market." },
   { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast for this item. Hover for the numbers." },
+  { key: "fc", label: "Look-alikes, 30 d", width: "150px", cls: "num", tip: FORECAST_TITLE },
   { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
   { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
   { key: "actions", label: "", width: "44px", cls: "c-act", tip: "" },
@@ -231,7 +237,7 @@ function pfRows() {
   let rows = valueRows(state.holdings, state.catalog, market(), cur());
   const q = state.pfFilter.trim().toLowerCase();
   if (q) rows = rows.filter((r) => r.item.name.toLowerCase().includes(q) || crateText(r.crate).toLowerCase().includes(q) || (r.h.note || "").toLowerCase().includes(q));
-  for (const r of rows) r.insight = ins(r.item.name);
+  for (const r of rows) { r.insight = ins(r.item.name); r.forecast = fc(r.item.name); }
   return state.sort.column ? sortHoldingRows(rows, state.sort.column, state.sort.dir) : sortHoldingRows(rows, "order", 1);
 }
 
@@ -285,6 +291,7 @@ function pfCell(c, r) {
     case "plPct": return r.plPct == null ? "—" : `<span class="badge badge--delta ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
     case "worn": { const x = ins(r.item.name); return x?.worn == null ? `<span class="muted">—</span>` : `<span title="${esc(`7 days ${num0(x.worn_7d)} · 1 day ${num0(x.worn_1d)} · rank ${x.worn_rank ?? "—"}`)}">${num0(x.worn)}</span>`; }
     case "advice": return adviceHtml(ins(r.item.name));
+    case "fc": return forecastCell(fc(r.item.name));
     case "valueFx": return esc(money(r.valueFx));
     case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
@@ -471,6 +478,8 @@ const MK_COLS = [
   { key: "volume", label: "Volume", width: "90px", cls: "num", tip: "Mesos that changed hands: the biggest of the sales seen one by one, meso.watch's volume, or sold ever × median sold price." },
   { key: "nx", label: "🪙 per 1K NX", width: "110px", cls: "num", tip: "For items bought with NX: what 1,000 NX of it costs in mesos. Against the median of all NX items: cheap or dear in mesos." },
   { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast." },
+  { key: "fc", label: "Look-alikes, 30 d", width: "150px", cls: "num", tip: FORECAST_TITLE },
+
 ];
 
 function marketRows() {
@@ -492,7 +501,7 @@ function renderMarket() {
   if (state.mkCrate === "shop") rows = rows.filter((r) => !r.crates.length);
   else if (state.mkCrate !== "all") rows = rows.filter((r) => r.i.crates.includes(state.mkCrate));
   const { column, dir } = state.mkSort;
-  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v || null; }, advice: (r) => ins(r.i.name)?.score }[column];
+  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v || null; }, advice: (r) => ins(r.i.name)?.score, fc: (r) => forecastSortValue(fc(r.i.name)) }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
@@ -505,7 +514,7 @@ function renderMarket() {
       <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
       <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
       <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
-      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num" title="${esc(x?.nx_deal || "")}">${x?.nx_rate ? `${nxPer1k(x.nx_rate)}${x.nx_deal && x.nx_deal !== "fair" ? ` <span class="small ${x.nx_deal.startsWith("cheap") ? "up" : "down"}">${x.nx_deal.startsWith("cheap") ? "cheap" : "dear"}</span>` : ""}` : "—"}</td><td>${adviceHtml(x)}</td>`)(ins(r.i.name))}</tr>`).join("");
+      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num" title="${esc(x?.nx_deal || "")}">${x?.nx_rate ? `${nxPer1k(x.nx_rate)}${x.nx_deal && x.nx_deal !== "fair" ? ` <span class="small ${x.nx_deal.startsWith("cheap") ? "up" : "down"}">${x.nx_deal.startsWith("cheap") ? "cheap" : "dear"}</span>` : ""}` : "—"}</td><td>${adviceHtml(x)}</td><td class="num">${forecastCell(fc(r.i.name))}</td>`)(ins(r.i.name))}</tr>`).join("");
   $("mk-table").innerHTML = rows.length
     ? `<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
     : `<p class="empty">No items match.</p>`;
@@ -844,6 +853,7 @@ function setView(view) {
 }
 
 function renderAll() {
+  if (!state.catalog) return;   // the hub answers (insights, forecast) can come before the catalog: draw once it is there
   renderInfo();
   renderPortfolio();
   renderMarket();
