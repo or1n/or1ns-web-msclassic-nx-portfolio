@@ -235,13 +235,12 @@ const PF_COLS = [
   { key: "cost", label: "Paid each", width: "96px", cls: "num", tip: "What you paid for one, in meso. Edit it; 9.5M and 250K work." },
   { key: "costTotal", label: "Paid", width: "84px", cls: "num", tip: "Paid each × amount." },
   { key: "bought", label: "Bought on", width: "200px", tip: "Release (the crate's first day) or a date; it picks the money rate for what you paid." },
-  { key: "price", label: "Price now", width: "88px", cls: "num", tip: "The typical market price now, each. Hover for its 24-hour change." },
+  { key: "price", label: "Price", width: "80px", cls: "num", tip: "The typical market price now, each. Hover for its 24-hour change." },
   { key: "value", label: "Worth", width: "88px", cls: "num", tip: "Price now × amount." },
   { key: "pl", label: "Gain", width: "92px", cls: "num", tip: "Worth minus what you paid, in meso." },
   { key: "plPct", label: "Gain %", width: "84px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
   { key: "worn", label: "Worn", width: "84px", cls: "num", tip: "Characters wearing it (ClassicRank, all time). A worn copy can never be traded again: it is gone from the market." },
-  { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast for this item. Hover for the numbers." },
-  { key: "fc", label: "Look-alikes, 30 d", width: "150px", cls: "num", tip: FORECAST_TITLE },
+  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days. Hover for the numbers." },
   { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
   { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
   { key: "actions", label: "", width: "44px", cls: "c-act", tip: "" },
@@ -304,8 +303,7 @@ function pfCell(c, r) {
     case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
     case "plPct": return r.plPct == null ? "—" : `<span class="badge badge--delta ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
     case "worn": { const x = ins(r.item.name); return x?.worn == null ? `<span class="muted">—</span>` : `<span title="${esc(`7 days ${num0(x.worn_7d)} · 1 day ${num0(x.worn_1d)} · rank ${x.worn_rank ?? "—"}`)}">${num0(x.worn)}</span>`; }
-    case "advice": return adviceHtml(ins(r.item.name));
-    case "fc": return forecastCell(fc(r.item.name));
+    case "advice": return `${adviceHtml(ins(r.item.name))}<div class="small">${forecastCell(fc(r.item.name))}</div>`;
     case "valueFx": return esc(money(r.valueFx));
     case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
     case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
@@ -481,18 +479,17 @@ const MK_COLS = [
   { key: "add", label: "", width: "48px", sort: false },
   { key: "name", label: "Item", width: "240px", tip: "Item name. Click it for its price history." },
   { key: "owned", label: "You own", width: "76px", cls: "num", tip: "How many you have in your inventory, to check you added the right amount." },
-  { key: "crate", label: "Crate", width: "120px", tip: "The crate it comes from (hover the icon), with its drop rate." },
+  { key: "crate", label: "Crate", width: "64px", tip: "The crate it comes from (hover the icon), with its drop rate." },
   { key: "price", label: "Price", width: "96px", cls: "num", tip: "Typical market price." },
   { key: "change", label: "24h", width: "80px", cls: "num", tip: "Price change in the last 24 hours." },
   { key: "trend", label: "7 days", width: "90px", cls: "num", tip: "Price trend over 7 days." },
   { key: "sales", label: "Sales", width: "80px", cls: "num", tip: "Sales meso.watch counted: a low count means a less reliable price." },
-  { key: "sold", label: "Sold ever", width: "90px", cls: "num", tip: "Times sold, all time: the highest of cozy.markets and meso.watch (they see mostly the same shops)." },
-  { key: "listed", label: "Listed ever", width: "90px", cls: "num", tip: "Listings cozy.markets has seen, all time." },
+  { key: "sold", label: "Sold", width: "90px", cls: "num", tip: "Times sold, all time: the highest of cozy.markets and meso.watch (they see mostly the same shops)." },
+  { key: "listed", label: "Listed", width: "90px", cls: "num", tip: "Listings cozy.markets has seen, all time." },
   { key: "worn", label: "Worn", width: "80px", cls: "num", tip: "Characters wearing it (ClassicRank, all time): copies that can never be traded again." },
   { key: "volume", label: "Volume", width: "90px", cls: "num", tip: "Mesos that changed hands: the biggest of the sales seen one by one, meso.watch's volume, or sold ever × median sold price." },
-  { key: "nx", label: "🪙 per 1K NX", width: "110px", cls: "num", tip: "For items bought with NX: what 1,000 NX of it costs in mesos. Against the median of all NX items: cheap or dear in mesos." },
-  { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast." },
-  { key: "fc", label: "Look-alikes, 30 d", width: "150px", cls: "num", tip: FORECAST_TITLE },
+  { key: "nx", label: "🪙 per 1K NX", width: "110px", cls: "num", tip: "For items bought with NX: what 1,000 NX of it costs in mesos. Green: fewer mesos than the median NX item (a good buy for mesos); red: more." },
+  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days." },
 
 ];
 
@@ -528,7 +525,7 @@ function renderMarket() {
       <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
       <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
       <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
-      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num" title="${esc(x?.nx_deal || "")}">${x?.nx_rate ? `${nxPer1k(x.nx_rate)}${x.nx_deal && x.nx_deal !== "fair" ? ` <span class="small ${x.nx_deal.startsWith("cheap") ? "up" : "down"}">${x.nx_deal.startsWith("cheap") ? "cheap" : "dear"}</span>` : ""}` : "—"}</td><td>${adviceHtml(x)}</td><td class="num">${forecastCell(fc(r.i.name))}</td>`)(ins(r.i.name))}</tr>`).join("");
+      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num">${x?.nx_rate ? `<span class="${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}">${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceHtml(x)}<div class="small">${forecastCell(fc(r.i.name))}</div></td>`)(ins(r.i.name))}</tr>`).join("");
   $("mk-table").innerHTML = rows.length
     ? `<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
     : `<p class="empty">No items match.</p>`;
