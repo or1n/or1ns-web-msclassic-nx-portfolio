@@ -21,7 +21,7 @@ import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory,
   sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance, priceOn, dateForPrice,
 } from "./core.js";
-import { mountInvCapture } from "./inv-capture.js?v=6";
+import { mountInvCapture } from "./inv-capture.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
