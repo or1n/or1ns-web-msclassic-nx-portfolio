@@ -23,6 +23,7 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
+const BASE = location.pathname.startsWith("/nx-portfolio/") ? "/nx-portfolio" : "";   // opened through the hub (127.0.0.1:8770/nx-portfolio/) or on its own port
 const ITEM_TYPE = "application/x-cash-item";
 
 const state = {
@@ -63,7 +64,7 @@ const TRASH = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="
 
 // ---------- server ----------
 async function api(path, body) {
-  const r = await fetch(path, body ? { method: "POST", headers: HEAD, body: JSON.stringify(body) } : { headers: HEAD });
+  const r = await fetch(BASE + path, body ? { method: "POST", headers: HEAD, body: JSON.stringify(body) } : { headers: HEAD });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Server answered ${r.status}`);
   return data;
@@ -78,7 +79,7 @@ function setPref(patch) {
   api("/api/profiles", { action: "prefs", id: p.id, prefs: patch }).catch(() => {});
 }
 const showMoney = () => prefs().show_money;
-const avatarUrl = (p) => (p?.avatar ? `/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
+const avatarUrl = (p) => (p?.avatar ? `${BASE}/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
 const avatarHtml = (p, size = 28) => {
   const u = avatarUrl(p);
   return u ? `<img class="avatar__img" src="${esc(u)}" alt="" width="${size}" height="${size}">` : `<span class="avatar__letter">${esc((p?.name || "?").slice(0, 1).toUpperCase())}</span>`;
@@ -468,7 +469,7 @@ const MK_COLS = [
   { key: "listed", label: "Listed ever", width: "90px", cls: "num", tip: "Listings cozy.markets has seen, all time." },
   { key: "worn", label: "Worn", width: "80px", cls: "num", tip: "Characters wearing it (ClassicRank, all time): copies that can never be traded again." },
   { key: "volume", label: "Volume", width: "90px", cls: "num", tip: "Mesos that changed hands: the biggest of the sales seen one by one, meso.watch's volume, or sold ever × median sold price." },
-  { key: "nx", label: "NX / 🪙1K", width: "110px", cls: "num", tip: "For items bought with NX: NX price per 1,000 mesos of its price. Against the median of all NX items: cheap or dear in mesos." },
+  { key: "nx", label: "🪙 per 1K NX", width: "110px", cls: "num", tip: "For items bought with NX: what 1,000 NX of it costs in mesos. Against the median of all NX items: cheap or dear in mesos." },
   { key: "advice", label: "Advice", width: "120px", tip: "buy / hold / sell against the average Cash Shop item, with the 30-day forecast." },
 ];
 
@@ -491,7 +492,7 @@ function renderMarket() {
   if (state.mkCrate === "shop") rows = rows.filter((r) => !r.crates.length);
   else if (state.mkCrate !== "all") rows = rows.filter((r) => r.i.crates.includes(state.mkCrate));
   const { column, dir } = state.mkSort;
-  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v ? 1000 / v : null; }, advice: (r) => ins(r.i.name)?.score }[column];
+  const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v || null; }, advice: (r) => ins(r.i.name)?.score }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
@@ -563,9 +564,9 @@ function renderCrates() {
   const all = crateStats(state.catalog, market(), state.holdings);
   const rows = all.map((s) => ({ s, m: crateMoney(s) }));
   const { column, dir } = state.crateSort;
-  const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => (x.s.perNx ? 1000 / x.s.perNx : null), coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
+  const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => x.s.perNx ?? null, coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
-  const cols = [["name", "Crate"], ["items", "Items"], ["ev", "Worth of one"], ["perNx", "NX / 🪙1K"], ["value", `Worth vs price (${cur()})`], ["coverage", "Priced"], ["top", "Best item"], ["owned", "You own"]];
+  const cols = [["name", "Crate"], ["items", "Items"], ["ev", "Worth of one"], ["perNx", "🪙 per 1K NX"], ["value", `Worth vs price (${cur()})`], ["coverage", "Priced"], ["top", "Best item"], ["owned", "You own"]];
   const head = cols.map(([k, l]) => `<th class="${k === "name" ? "" : "num"}" style="width:${{ name: "330px", top: "220px" }[k] || "auto"}" aria-sort="${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-crsort="${k}" title="Sort by ${esc(l)}">${esc(l)}</button></th>`).join("");
   const body = rows.map(({ s, m }) => {
     const c = s.crate;
@@ -574,7 +575,7 @@ function renderCrates() {
       <td><a class="item-cell" href="#crate-${esc(c.id)}">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="32" height="32">` : ""}<span><span class="strong">${esc(crateText(c))}</span><br><span class="small muted" title="${esc(c.window ? `UTC: ${c.window}` : "")}">${esc(c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : "")}${c.window ? ` · ${esc(shortWindow(c.window))}` : ""}</span></span></a></td>
       <td class="num">${s.items.length}</td>
       <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${esc(meso(s.ev))}</td>
-      <td class="num" title="NX spent per 1,000 mesos of expected worth (NX price ÷ worth of one × 1,000)">${s.perNx == null ? "—" : esc(nxPer1k(s.perNx))}</td>
+      <td class="num" title="Mesos of expected worth you get for 1,000 NX (worth of one ÷ NX price × 1,000)">${s.perNx == null ? "—" : esc(nxPer1k(s.perNx))}</td>
       <td class="num" title="${m.price != null ? `One crate costs ${money(m.price)} at ${Math.round(nxPer())} NX per ${cur()}` : "Needs a money rate"}">${m.evFx == null ? "—" : `${esc(money(m.evFx))} <span class="muted">/ ${esc(money(m.price))}</span>${ratio != null ? `<div class="small ${ratio >= 1 ? "is-up" : "is-down"}">${esc(pct(ratio - 1, 0))}</div>` : ""}`}</td>
       <td class="num" title="Share of the drop chance that has a market price">${Math.round(s.coverage * 100)}%</td>
       <td class="small">${s.top ? `${esc(s.top.name)}<br><span class="muted">${esc(meso(s.top.price))} · ${s.top.rate}%</span>` : "—"}</td>
