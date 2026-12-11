@@ -115,7 +115,7 @@ body.no-money .money-only { display: none !important; }
 .item-cell > .link-btn { flex: 1 1 auto; }
 .note-dot { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); }
 .crate-cell { flex-wrap: nowrap; }
-.bought { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-1); }
+.bought { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 2px; }   /* the date under the choice: a narrower column */
 .shop-ico { image-rendering: pixelated; }
 #grid-sort { width: auto; flex: 0 0 auto; }
 
