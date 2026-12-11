@@ -45,12 +45,14 @@ export function signature(img, w, h, { badge = false } = {}) {
 const dist = (a, b) => { let d = 0, n = 0; for (let i = 0; i < a.sig.length; i += 4) { const wa = a.sig[i + 3], wb = b.sig[i + 3]; if (wa < 0.3 && wb < 0.3) continue; n++; d += wa < 0.3 || wb < 0.3 ? 255 : (Math.abs(a.sig[i] - b.sig[i]) + Math.abs(a.sig[i + 1] - b.sig[i + 1]) + Math.abs(a.sig[i + 2] - b.sig[i + 2])) / 3; } return (n ? d / n : 255) + Math.abs(Math.log(a.aspect / b.aspect)) * 40; };
 
 /** Signatures of the catalog icons (drawn on a flat background like a cell). */
-export async function iconLibrary(items) {
-  const lib = [];
-  await Promise.all(items.filter((i) => i.icon).map((it) => new Promise((ok) => {
+export async function iconLibrary(items, onProgress) {
+  // 16 pictures at a time (all 2700 at once made most of them time out, so only a few hundred items were known)
+  const lib = [], todo = items.filter((i) => i.icon); let done = 0;
+  const one = (it) => new Promise((ok) => {
     setTimeout(ok, 8000);   // a picture that never answers does not hold up the rest
     const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { const w = im.naturalWidth + 8, h = im.naturalHeight + 8, c = ctxOf(w, h); c.fillStyle = "rgb(167,181,201)"; c.fillRect(0, 0, w, h); c.drawImage(im, 4, 4); let s = null; try { s = signature(c.getImageData(0, 0, w, h).data, w, h); } catch { /* a picture from a site that does not allow reading it */ } if (s) lib.push({ name: it.name, pet: !!it.pet, ...s }); ok(); }; im.onerror = ok; im.src = /^https?:\/\//.test(it.icon) && !it.icon.startsWith(location.origin) ? "/api/icon?src=" + encodeURIComponent(it.icon) : it.icon;   // the hub's saved copy: same site, so it can be read
-  })));
+  }).then(() => { done++; if (done % 100 === 0) onProgress?.(done, todo.length); });
+  let next = 0; await Promise.all(Array.from({ length: 16 }, async () => { while (next < todo.length) await one(todo[next++]); }));
   return lib;
 }
 // Best catalog icon: the shape-and-colour distance, then a colour check (something drawn over an icon changes its shape a little but
@@ -66,11 +68,27 @@ export function bestMatch(lib, s) {
 }
 
 /** One frame of the grid: rows of cells { name, badge, empty, unsure }. box = { x, y, w, h } in source pixels. */
+// The cells inside a box marked loosely (wider than the grid is fine): the game draws a yellow line around every cell, so the
+// columns and rows of yellow pixels give the cell edges. Returns { xs, ys } (edges in box pixels) or null when no grid is seen.
+export function findCells(d, W, H) {
+  const yel = (i) => d[i] > 190 && d[i + 1] > 190 && d[i + 2] < 150;
+  const colS = new Float32Array(W), rowS = new Float32Array(H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (yel((y * W + x) * 4)) { colS[x]++; rowS[y]++; }
+  // a line counts when it runs along most of the grid (at least half as long as the longest yellow line); neighbours merge
+  const lines = (S) => { const mx = Math.max(...S); if (mx < 8) return []; const out = []; for (let k = 0; k < S.length; k++) if (S[k] > mx * 0.5) { if (out.length && k - out.at(-1).e <= 2) out.at(-1).e = k; else out.push({ s: k, e: k }); } return out.map((r) => (r.s + r.e) / 2); };
+  const X = lines(colS), Y = lines(rowS);
+  // the cell size: each cell has its own frame, so the short gaps between two frames are skipped
+  const tidy = (L) => { if (L.length < 2) return null; const g = L.slice(1).map((v, k) => v - L[k]).sort((a, b) => a - b), cell = g[Math.floor(g.length * 0.75)]; const out = [L[0]]; for (const v of L.slice(1)) if (v - out.at(-1) > cell * 0.6) out.push(v); return out.length >= 2 ? out : null; };
+  const tx = tidy(X), ty = tidy(Y); return tx && ty ? { xs: tx, ys: ty } : null;
+}
 export function readGrid(source, box, lib, debug = false) {
   const c = ctxOf(Math.round(box.w), Math.round(box.h)); c.drawImage(source, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-  const cw = box.w / COLS, ch = box.h / ROWS, rows = [];
-  for (let r = 0; r < ROWS; r++) { const row = []; for (let k = 0; k < COLS; k++) {
-    const x = Math.round(k * cw) + 2, y = Math.round(r * ch) + 2, w = Math.round(cw) - 4, h = Math.round(ch) - 4;
+  let cw = box.w / COLS, ch = box.h / ROWS, xs = Array.from({ length: COLS + 1 }, (_, k) => k * cw), ys = Array.from({ length: ROWS + 1 }, (_, k) => k * ch);
+  const g = findCells(c.getImageData(0, 0, Math.round(box.w), Math.round(box.h)).data, Math.round(box.w), Math.round(box.h));
+  if (g) { xs = g.xs; ys = g.ys; }
+  const rows = []; readGrid.last = { xs, ys, auto: !!g };
+  for (let r = 0; r + 1 < ys.length; r++) { const row = []; for (let k = 0; k + 1 < xs.length; k++) {
+    const pad = Math.max(2, Math.round((xs[k + 1] - xs[k]) * 0.04)), x = Math.round(xs[k]) + pad, y = Math.round(ys[r]) + pad, w = Math.round(xs[k + 1] - xs[k]) - 2 * pad, h = Math.round(ys[r + 1] - ys[r]) - 2 * pad;
     const px = c.getImageData(x, y, w, h).data, badge = hasBadge(px, w, h), s = signature(px, w, h, { badge });
     if (!s) { row.push({ empty: true }); continue; }
     const m = bestMatch(lib, s); row.push({ name: m?.name ?? null, pet: !!m?.pet, d: m?.d, unsure: !!m?.unsure, badge, ...(debug ? { s } : {}) });
@@ -120,7 +138,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const x0 = best(b.x, (x) => col(x, b.y, b.y + b.h)), x1 = best(b.x + b.w, (x) => col(x, b.y, b.y + b.h)), y0 = best(b.y, (y) => row(y, b.x, b.x + b.w)), y1 = best(b.y + b.h, (y) => row(y, b.x, b.x + b.w));
     return x1 - x0 > 20 && y1 - y0 > 10 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : b; };
   const say = (t) => { $("status").textContent = t; };
-  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); } };
+  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); const L = readGrid.last; if (L?.auto && !drag) { cx.strokeStyle = "#0f0"; for (const x of L.xs) cx.strokeRect(b.x + x, b.y + L.ys[0], 0, L.ys.at(-1) - L.ys[0]); for (const y of L.ys) cx.strokeRect(b.x + L.xs[0], b.y + y, L.xs.at(-1) - L.xs[0], 0); } } };
   const toSrc = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * cv.width, y: ((e.clientY - r.top) / r.height) * cv.height }; };
   cv.addEventListener("pointerdown", (e) => { const p = toSrc(e); drag = { x: p.x, y: p.y, w: 0, h: 0, x0: p.x, y0: p.y }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointerleave", () => { lp.hidden = true; });
@@ -129,7 +147,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
 
   async function tick() {
     if (!src || !box) { draw(); say(src ? `Drag a box around the ${ROWS * COLS} item cells.` : ""); return; }
-    if (!lib) { say("Reading the item icons…"); const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name)); const pet = new Set(more.filter((i) => i.pet).map((i) => i.name)); lib = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))]); }   // a pet stays a pet whichever list it came from
+    if (!lib) { say("Reading the item icons…"); const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name)); const pet = new Set(more.filter((i) => i.pet).map((i) => i.name)); lib = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))], (d, n) => say(`Reading the item icons… ${d} of ${n}`)); say(`${lib.length} item icons known.`); }   // a pet stays a pet whichever list it came from
     draw();
     const added = col.add(readGrid(src, box, lib));
     say(`${col.rows.length} rows read${added ? ` (+${added})` : ""}${col.unsure() ? `, ${col.unsure()} icons not sure` : ""}. Scroll the inventory to read more.`);

@@ -21,7 +21,7 @@ import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory,
   sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance, priceOn, dateForPrice,
 } from "./core.js";
-import { mountInvCapture } from "./inv-capture.js?v=5";
+import { mountInvCapture } from "./inv-capture.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
@@ -187,7 +187,7 @@ async function load(profileId = null) {
 function mountCapture() {
   const host = $("inv-capture"); if (!host || host.dataset.on) return; host.dataset.on = "1";
   window.__invCapture = mountInvCapture(host, {
-    items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?limit=8000"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
+    items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?site_category=Cash&limit=20000"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
     priceOn: (n, d) => priceOn(market(), n, d), dateForPrice: (n, p) => dateForPrice(market(), n, p),
     onAdd: ({ name, qty, price, date }) => change(`add ${qty} ${name} from the game`, () => {
       const paid = parseMeso(price || ""), day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
