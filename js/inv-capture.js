@@ -48,6 +48,11 @@ export function signature(img, w, h, { badge = false } = {}) {
 }
 const dist = (a, b) => { let d = 0, n = 0; for (let i = 0; i < a.sig.length; i += 4) { const wa = a.sig[i + 3], wb = b.sig[i + 3]; if (wa < 0.3 && wb < 0.3) continue; n++; d += wa < 0.3 || wb < 0.3 ? 255 : (Math.abs(a.sig[i] - b.sig[i]) + Math.abs(a.sig[i + 1] - b.sig[i + 1]) + Math.abs(a.sig[i + 2] - b.sig[i + 2])) / 3; } return (n ? d / n : 255) + Math.abs(Math.log(a.aspect / b.aspect)) * 40; };
 
+// icons you named in the teach list: the exact picture the game shows, kept in this browser and matched like a catalog icon
+const TKEY = "nx.invcapture.taught.v1";
+export function taughtEntries() { try { return (JSON.parse(localStorage.getItem(TKEY)) || []).map((t) => { const s = { sig: Float32Array.from(t.sig), aspect: t.aspect }; return { name: t.name, taught: true, ...s, b: s }; }); } catch { return []; } }
+function saveTaught(name, s) { try { const all = JSON.parse(localStorage.getItem(TKEY)) || []; all.push({ name, sig: Array.from(s.sig, (v) => Math.round(v * 100) / 100), aspect: s.aspect }); localStorage.setItem(TKEY, JSON.stringify(all.slice(-400))); } catch { /* full or blocked */ } }
+
 /** Signatures of the catalog icons (drawn on a flat background like a cell). */
 export async function iconLibrary(items, onProgress) {
   // 16 pictures at a time (all 2700 at once made most of them time out, so only a few hundred items were known)
@@ -102,7 +107,9 @@ export function readGrid(source, box, lib, debug = false) {
     const x = Math.round(xa), y = Math.round(ya), w = Math.round(xb - xa) + 1, h = Math.round(yb - ya) + 1;
     const px = c.getImageData(x, y, w, h).data, badge = hasBadge(px, w, h), s = signature(px, w, h, { badge });
     if (!s) { row.push({ empty: true }); continue; }
-    const m = bestMatch(lib, s, badge); row.push({ name: m?.name ?? null, pet: !!m?.pet, d: m?.d, unsure: !!m?.unsure, badge, top: m?.top, ...(debug ? { s } : {}) });
+    const m = bestMatch(lib, s, badge), cell = { name: m?.name ?? null, pet: !!m?.pet, d: m?.d, unsure: !!m?.unsure, badge, top: m?.top, s };
+    if (cell.unsure || !cell.name) { const k = ctxOf(w, h); k.putImageData(new ImageData(new Uint8ClampedArray(px), w, h), 0, 0); cell.png = k.canvas.toDataURL("image/png"); }   /* shown in the teach list */
+    row.push(cell);
   } rows.push(row); }
   byNameOrder(rows.flat());
   return rows;
@@ -187,10 +194,21 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
 
   async function tick() {
     if (!src || !box) { draw(); say(src ? `Drag a box around the ${ROWS * COLS} item cells.` : ""); return; }
-    if (!lib) { say("Reading the item icons…"); const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name)); const pet = new Set(more.filter((i) => i.pet).map((i) => i.name)); lib = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))], (d, n) => say(`Reading the item icons… ${d} of ${n}`)); say(`${lib.length} item icons known.`); }   // a pet stays a pet whichever list it came from
+    if (!lib) { say("Reading the item icons…"); const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name)); const pet = new Set(more.filter((i) => i.pet).map((i) => i.name)); lib = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))], (d, n) => say(`Reading the item icons… ${d} of ${n}`)); lib.push(...taughtEntries()); say(`${lib.length} item icons known.`); }   // a pet stays a pet whichever list it came from
     draw();
     const added = col.add(readGrid(src, box, lib));
     say(`${col.rows.length} rows read${added ? ` (+${added})` : ""}${col.unsure() ? `, ${col.unsure()} icons not sure` : ""}. Scroll the inventory to read more.`);
+    renderResult();
+  }
+  // naming a cell: learn its picture, settle every other cell that now matches it, and send a report to the hub (picture, where the
+  // right item ranked and how far its catalog icon was) so the matching itself can be improved
+  function teach(c, name) {
+    const rank = (c.top || []).findIndex((x) => x.name === name), cat = (lib || []).find((l) => l.name === name && !l.taught);
+    const report = { name, at: new Date().toISOString(), badge: c.badge, guessed: c.name, guessedD: c.d, rightRank: rank, rightD: rank >= 0 ? c.top[rank].d : null, inCatalog: !!cat, top5: (c.top || []).slice(0, 5).map((x) => ({ name: x.name, d: Math.round(x.d) })), png: c.png };
+    fetch("http://127.0.0.1:8770/api/nx-teach", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(report) }).catch(() => {});
+    saveTaught(name, c.s); const e = { name, taught: true, sig: c.s.sig, aspect: c.s.aspect }; e.b = e; lib.push(e);
+    Object.assign(c, { name, unsure: false, png: null });
+    for (const o of col.rows.flat()) if (!o.empty && (o.unsure || !o.name) && o.s) { const m = bestMatch(lib, o.s, o.badge); if (m && !m.unsure) Object.assign(o, { name: m.name, pet: m.pet, d: m.d, unsure: false, png: null }); }
     renderResult();
   }
   function renderResult() {
@@ -198,7 +216,12 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const names = [...new Set([...seen.keys(), ...have.keys()])].filter((n) => seen.has(n) || col.rows.length).sort();
     const pets = new Set((lib || []).filter((l) => l.pet).map((l) => l.name));   // pets: not tradeable once registered, never compared
     const rows = names.filter((n) => !pets.has(n)).map((n) => ({ n, s: seen.get(n) || 0, h: have.get(n) || 0 })).filter((r) => r.s !== r.h);
-    const un = col.unsure(), unNote = un ? `<p class="small neg">${un} icons were not recognised for sure and are not counted (their pictures may not be saved in the hub yet).</p>` : "";
+    const un = col.unsure(), todo = col.rows.flat().filter((c) => !c.empty && !c.pet && (c.unsure || !c.name) && c.png);
+    const allNames = [...new Set((lib || []).filter((l) => !l.pet).map((l) => l.name))].sort();
+    const unNote = un ? `<p class="small neg">${un} icons were not recognised for sure and are not counted. Name them below: the reader learns each picture and checks the others again.</p>
+      <datalist id="ic-names">${allNames.map((n) => `<option value="${n.replace(/"/g, "&quot;")}">`).join("")}</datalist>
+      <div class="cluster">${todo.slice(0, 40).map((c, k) => `<div class="card stack" style="padding:6px;gap:4px;inline-size:15rem"><img src="${c.png}" alt="icon not recognised" style="inline-size:48px;image-rendering:pixelated"><span class="small muted">Best guesses:</span><span class="cluster" style="gap:4px">${[...new Map((c.top || []).map((t) => [t.name, t])).values()].slice(0, 5).map((t) => `<button type="button" class="btn btn--sm btn--ghost" data-ic-teach="${k}" data-name="${t.name.replace(/"/g, "&quot;")}">${t.name}</button>`).join("")}</span><span class="cluster" style="gap:4px"><input class="input" list="ic-names" data-ic-teachname="${k}" placeholder="or type its name" style="inline-size:11rem"><button type="button" class="btn btn--sm" data-ic-teach="${k}">This one</button></span></div>`).join("")}</div>` : "";
+    renderResult.todo = todo;
     $("result").innerHTML = !col.rows.length ? "" : unNote + rows.length ? `<table class="sort-table sort-table--fit"><thead><tr><th>Item</th><th class="num">In the game</th><th class="num">In the portfolio</th><th>Then</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${r.n}</td><td class="num">${r.s}</td><td class="num">${r.h}</td><td>${r.s > r.h ? `<label class="small">Paid <input class="input input--num" data-ic-price="${r.n}" size="8" placeholder="meso"></label> <label class="small">on <input class="input" type="date" data-ic-date="${r.n}"></label> <button type="button" class="btn btn--sm" data-ic-add="${r.n}" data-n="${r.s - r.h}">Add ${r.s - r.h}</button>` : `<span class="small muted">${r.h - r.s} more in the portfolio than in the game (sold, worn or not scrolled to yet)</span>`}</td></tr>`).join("")}</tbody></table>` : (un ? "" : `<p class="small">The portfolio matches the ${col.rows.length} rows read.</p>`);
   }
   // amount or moment: fill one, the other follows from the market history; both filled are kept as they are
@@ -209,6 +232,8 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     if (d && dt.value && !pr.value) { const v = priceOn(name, dt.value); if (v) pr.value = Math.round(v).toLocaleString("en-US"); }
   });
   host.addEventListener("click", async (e) => {
+    const t = e.target.closest("[data-ic-teach]");
+    if (t) { const k = Number(t.dataset.icTeach), c = renderResult.todo?.[k], name = t.dataset.name || host.querySelector(`[data-ic-teachname="${k}"]`)?.value?.trim(); if (c && name) teach(c, name); return; }
     const a = e.target.closest("[data-ic-add]"); if (a) { const n = a.dataset.icAdd; onAdd({ name: n, qty: Number(a.dataset.n), price: host.querySelector(`[data-ic-price="${CSS.escape(n)}"]`).value, date: host.querySelector(`[data-ic-date="${CSS.escape(n)}"]`).value }); renderResult(); return; }
     const k = e.target.closest("[data-ic]")?.dataset.ic;
     if (k === "share") { stop(true); try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, selfBrowserSurface: "exclude" }); } catch (err) { say("Not shared: " + err.message); return; } const v = document.createElement("video"); v.muted = true; v.srcObject = stream; await v.play(); src = v; col = rowCollector(); $("stop").hidden = false; clearInterval(timer); timer = setInterval(tick, 500); stream.getVideoTracks()[0].addEventListener("ended", stop); tick(); }
