@@ -26,17 +26,21 @@ function bgOf(img, w, h) {
 }
 /** 16×16 RGBA of the icon inside a cell: background removed, badge corner ignored, cropped to the drawn pixels. */
 export function signature(img, w, h, { badge = false } = {}) {
-  const bg = bgOf(img, w, h), far = (i) => Math.abs(img[i] - bg[0]) + Math.abs(img[i + 1] - bg[1]) + Math.abs(img[i + 2] - bg[2]) > 60 && img[i + 3] > 40;
+  // background: the cell's own colour, and the light panel colour where an icon reaches past its cell
+  const bg = bgOf(img, w, h), near = (i, c) => Math.abs(img[i] - c[0]) + Math.abs(img[i + 1] - c[1]) + Math.abs(img[i + 2] - c[2]) <= 60;
+  // the soft shadow the game draws under every icon is the cell colour made darker (all three channels by the same share): not the icon
+  const shade = (i) => { const k0 = img[i] / bg[0], k1 = img[i + 1] / bg[1], k2 = img[i + 2] / bg[2]; return k0 > 0.3 && k2 < 0.97 && Math.abs(k0 - k1) < 0.07 && Math.abs(k1 - k2) < 0.07; };
+  const far = (i) => img[i + 3] > 40 && !near(i, bg) && !near(i, [215, 241, 255]) && !shade(i);
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   const fm = Math.max(2, Math.round(Math.min(w, h) * 0.06));
-  for (let y = fm; y < h - fm; y++) for (let x = fm; x < w - fm; x++) { if (badge && x > w * 0.6 && y > h * 0.6) continue; if (far((y * w + x) * 4)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
+  for (let y = fm; y < h - fm; y++) for (let x = fm; x < w - fm; x++) { if (badge && x > w * 0.52 && y > h * 0.52) continue; if (far((y * w + x) * 4)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } }
   if (x1 < 0) return null;                              // empty cell
   const out = new Float32Array(N * N * 4), sw = (x1 - x0 + 1) / N, sh = (y1 - y0 + 1) / N;
   for (let gy = 0; gy < N; gy++) for (let gx = 0; gx < N; gx++) {
     let r = 0, g = 0, b = 0, a = 0, n = 0;
     for (let y = Math.floor(y0 + gy * sh); y < Math.max(Math.floor(y0 + gy * sh) + 1, Math.floor(y0 + (gy + 1) * sh)); y++)
       for (let x = Math.floor(x0 + gx * sw); x < Math.max(Math.floor(x0 + gx * sw) + 1, Math.floor(x0 + (gx + 1) * sw)); x++) {
-        if (badge && x > w * 0.6 && y > h * 0.6) continue; const i = (y * w + x) * 4; n++; if (far(i)) { r += img[i]; g += img[i + 1]; b += img[i + 2]; a++; }
+        if (badge && x > w * 0.52 && y > h * 0.52) continue; const i = (y * w + x) * 4; n++; if (far(i)) { r += img[i]; g += img[i + 1]; b += img[i + 2]; a++; }
       }
     const o = (gy * N + gx) * 4; if (a) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; } out[o + 3] = n ? a / n : 0;
   }
@@ -50,7 +54,7 @@ export async function iconLibrary(items, onProgress) {
   const lib = [], todo = items.filter((i) => i.icon); let done = 0;
   const one = (it) => new Promise((ok) => {
     setTimeout(ok, 8000);   // a picture that never answers does not hold up the rest
-    const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { const w = im.naturalWidth + 8, h = im.naturalHeight + 8, c = ctxOf(w, h); c.fillStyle = "rgb(167,181,201)"; c.fillRect(0, 0, w, h); c.drawImage(im, 4, 4); let s = null; try { s = signature(c.getImageData(0, 0, w, h).data, w, h); } catch { /* a picture from a site that does not allow reading it */ } if (s) lib.push({ name: it.name, pet: !!it.pet, ...s }); ok(); }; im.onerror = ok; im.src = /^https?:\/\//.test(it.icon) && !it.icon.startsWith(location.origin) ? "/api/icon?src=" + encodeURIComponent(it.icon) : it.icon;   // the hub's saved copy: same site, so it can be read
+    const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { const w = im.naturalWidth + 8, h = im.naturalHeight + 8, c = ctxOf(w, h); c.fillStyle = "rgb(167,181,201)"; c.fillRect(0, 0, w, h); c.drawImage(im, 4, 4); let s = null, sb = null; try { const d = c.getImageData(0, 0, w, h).data; s = signature(d, w, h); sb = signature(d, w, h, { badge: true }); } catch { /* a picture from a site that does not allow reading it */ } if (s) lib.push({ name: it.name, pet: !!it.pet, ...s, b: sb });   /* b: the badge corner left out, as the game covers it */ ok(); }; im.onerror = ok; im.src = /^https?:\/\//.test(it.icon) && !it.icon.startsWith(location.origin) ? "/api/icon?src=" + encodeURIComponent(it.icon) : it.icon;   // the hub's saved copy: same site, so it can be read
   }).then(() => { done++; if (done % 100 === 0) onProgress?.(done, todo.length); });
   let next = 0; await Promise.all(Array.from({ length: 16 }, async () => { while (next < todo.length) await one(todo[next++]); }));
   return lib;
@@ -59,41 +63,73 @@ export async function iconLibrary(items, onProgress) {
 // not its colours) to separate close ones. Sure = clearly closer than the next different item, or very close.
 const hist = (s) => { const h = new Float32Array(27); let n = 0; for (let i = 0; i < s.sig.length; i += 4) { const a = s.sig[i + 3]; if (a < 0.3) continue; h[Math.min(2, Math.floor(s.sig[i] / 86)) * 9 + Math.min(2, Math.floor(s.sig[i + 1] / 86)) * 3 + Math.min(2, Math.floor(s.sig[i + 2] / 86))] += a; n += a; } if (n) for (let k = 0; k < 27; k++) h[k] /= n; return h; };
 const hdist = (a, b) => { let d = 0; for (let k = 0; k < 27; k++) d += Math.abs(a[k] - b[k]); return d * 50; };
-export function bestMatch(lib, s) {
+export function bestMatch(lib, s, badge = false) {
   const hs = hist(s), all = [];
-  for (const L of lib) { L.h ??= hist(L); all.push({ name: L.name, pet: L.pet, d: dist(s, L) * 0.75 + hdist(hs, L.h) * 0.25 }); }
+  for (const L0 of lib) { const L = badge && L0.b ? L0.b : L0; L.h ??= hist(L); all.push({ name: L0.name, pet: L0.pet, d: dist(s, L) * 0.75 + hdist(hs, L.h) * 0.25 }); }
   all.sort((a, b) => a.d - b.d); const best = all[0]; if (!best) return null;
   const next = all.find((x) => x.name !== best.name), gap = next ? next.d - best.d : 99;
-  return best.d < 45 || (best.d < 90 && gap > 8) ? { ...best, gap } : { ...best, gap, unsure: true };
+  const top = all.slice(0, 80);
+  return best.d < 45 || (best.d < 90 && gap > 8) ? { ...best, gap, top } : { ...best, gap, top, unsure: true };
 }
 
 /** One frame of the grid: rows of cells { name, badge, empty, unsure }. box = { x, y, w, h } in source pixels. */
-// The cells inside a box marked loosely (wider than the grid is fine): the game draws a yellow line around every cell, so the
-// columns and rows of yellow pixels give the cell edges. Returns { xs, ys } (edges in box pixels) or null when no grid is seen.
+// The cells inside a box marked loosely (wider than the grid is fine): every cell is filled with the same grey-blue, the space
+// between cells is the lighter panel. Columns and rows where that grey-blue runs long are the cells; returns { xs, ys } as
+// [start, end] spans in box pixels, or null when no grid is seen.
+const isCell = (d, i) => { const r = d[i], g = d[i + 1], b = d[i + 2]; return b > 175 && b < 235 && b - r > 22 && b - r < 60 && g > r + 8 && g < b && r > 130 && r < 200; };
 export function findCells(d, W, H) {
-  const yel = (i) => d[i] > 190 && d[i + 1] > 190 && d[i + 2] < 150;
-  const colS = new Float32Array(W), rowS = new Float32Array(H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (yel((y * W + x) * 4)) { colS[x]++; rowS[y]++; }
-  // a line counts when it runs along most of the grid (at least half as long as the longest yellow line); neighbours merge
-  const lines = (S) => { const mx = Math.max(...S); if (mx < 8) return []; const out = []; for (let k = 0; k < S.length; k++) if (S[k] > mx * 0.5) { if (out.length && k - out.at(-1).e <= 2) out.at(-1).e = k; else out.push({ s: k, e: k }); } return out.map((r) => (r.s + r.e) / 2); };
-  const X = lines(colS), Y = lines(rowS);
-  // the cell size: each cell has its own frame, so the short gaps between two frames are skipped
-  const tidy = (L) => { if (L.length < 2) return null; const g = L.slice(1).map((v, k) => v - L[k]).sort((a, b) => a - b), cell = g[Math.floor(g.length * 0.75)]; const out = [L[0]]; for (const v of L.slice(1)) if (v - out.at(-1) > cell * 0.6) out.push(v); return out.length >= 2 ? out : null; };
-  const tx = tidy(X), ty = tidy(Y); return tx && ty ? { xs: tx, ys: ty } : null;
+  // the light panel lies between every two cells, across the whole grid; a run of rows (then of columns) that is not mostly
+  // panel and holds plenty of the grey-blue is a row (a column) of cells. Icons reaching over a gap cover only a little of it.
+  const isPanel = (i) => d[i] > 195 && d[i + 1] > 222 && d[i + 2] > 238;
+  const runs = (ok, n) => { const out = []; let a = -1; for (let k = 0; k <= n; k++) { const v = k < n && ok(k); if (v && a < 0) a = k; if (!v && a >= 0) { out.push([a, k - 1]); a = -1; } } return out; };
+  const pr = new Float32Array(H), cr = new Float32Array(H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (isPanel(i)) pr[y]++; else if (isCell(d, i)) cr[y]++; }
+  let ys = runs((y) => pr[y] < W * 0.5, H).filter(([a, b]) => b - a >= 10 && cr.slice(a, b + 1).reduce((t, v) => t + v, 0) / ((b - a + 1) * W) > 0.15);
+  if (!ys.length) return null;
+  const size = Math.max(...ys.map(([a, b]) => b - a)); ys = ys.filter(([a, b]) => b - a > size * 0.6);   // a half row cut by the box edge is left out
+  const pc = new Float32Array(W), cc = new Float32Array(W); let n = 0;
+  for (const [a, b] of ys) for (let y = a; y <= b; y++) { n++; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (isPanel(i)) pc[x]++; else if (isCell(d, i)) cc[x]++; } }
+  const xs = runs((x) => pc[x] < n * 0.45 && cc[x] > n * 0.04, W).filter(([a, b]) => b - a > size * 0.7 && b - a < size * 1.35);
+  return xs.length ? { xs, ys } : null;
 }
 export function readGrid(source, box, lib, debug = false) {
   const c = ctxOf(Math.round(box.w), Math.round(box.h)); c.drawImage(source, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-  let cw = box.w / COLS, ch = box.h / ROWS, xs = Array.from({ length: COLS + 1 }, (_, k) => k * cw), ys = Array.from({ length: ROWS + 1 }, (_, k) => k * ch);
+  const cw = box.w / COLS, ch = box.h / ROWS; let xs = Array.from({ length: COLS }, (_, k) => [k * cw + 2, (k + 1) * cw - 2]), ys = Array.from({ length: ROWS }, (_, k) => [k * ch + 2, (k + 1) * ch - 2]);
   const g = findCells(c.getImageData(0, 0, Math.round(box.w), Math.round(box.h)).data, Math.round(box.w), Math.round(box.h));
   if (g) { xs = g.xs; ys = g.ys; }
   const rows = []; readGrid.last = { xs, ys, auto: !!g };
-  for (let r = 0; r + 1 < ys.length; r++) { const row = []; for (let k = 0; k + 1 < xs.length; k++) {
-    const pad = Math.max(2, Math.round((xs[k + 1] - xs[k]) * 0.04)), x = Math.round(xs[k]) + pad, y = Math.round(ys[r]) + pad, w = Math.round(xs[k + 1] - xs[k]) - 2 * pad, h = Math.round(ys[r + 1] - ys[r]) - 2 * pad;
+  for (const [ya, yb] of ys) { const row = []; for (const [xa, xb] of xs) {
+    const x = Math.round(xa), y = Math.round(ya), w = Math.round(xb - xa) + 1, h = Math.round(yb - ya) + 1;
     const px = c.getImageData(x, y, w, h).data, badge = hasBadge(px, w, h), s = signature(px, w, h, { badge });
     if (!s) { row.push({ empty: true }); continue; }
-    const m = bestMatch(lib, s); row.push({ name: m?.name ?? null, pet: !!m?.pet, d: m?.d, unsure: !!m?.unsure, badge, ...(debug ? { s } : {}) });
+    const m = bestMatch(lib, s, badge); row.push({ name: m?.name ?? null, pet: !!m?.pet, d: m?.d, unsure: !!m?.unsure, badge, top: m?.top, ...(debug ? { s } : {}) });
   } rows.push(row); }
+  byNameOrder(rows.flat());
   return rows;
+}
+// The inventory sorted by name ("Name..."): when the sure cells of a view run in name order, a cell that is not sure takes the
+// closest-looking item whose name lies between its sure neighbours. A look-alike from elsewhere in the alphabet is ruled out.
+function byNameOrder(cells) {
+  const cmp = (a, b) => a.localeCompare(b, "en", { sensitivity: "base" });
+  const sure = cells.map((c, k) => (!c.empty && !c.unsure && c.name ? k : -1)).filter((k) => k >= 0);
+  if (sure.length < 3) return;
+  let down = 0, up = 0; for (let k = 1; k < sure.length; k++) { const c = cmp(cells[sure[k - 1]].name, cells[sure[k]].name); if (c > 0) down++; else if (c < 0) up++; }
+  const dir = down >= up && down >= 2 ? -1 : up > down && up >= 2 ? 1 : 0; if (!dir) return;
+  // the longest run of sure cells that keeps the order stays sure; a "sure" match out of that order was a look-alike
+  { const L = sure.map(() => 1), P = sure.map(() => -1);
+    for (let a = 0; a < sure.length; a++) for (let b2 = 0; b2 < a; b2++) if (cmp(cells[sure[a]].name, cells[sure[b2]].name) * dir >= 0 && L[b2] + 1 > L[a]) { L[a] = L[b2] + 1; P[a] = b2; }
+    let e = L.indexOf(Math.max(...L)); const keep = new Set(); while (e >= 0) { keep.add(sure[e]); e = P[e]; }
+    if (keep.size < sure.length * 0.6) return;
+    for (const k of sure) if (!keep.has(k)) cells[k].unsure = true;
+    sure.splice(0, sure.length, ...sure.filter((k) => keep.has(k))); }
+  cells.forEach((c, k) => {
+    if (c.empty || !c.unsure || !c.top) return;
+    const prev = sure.filter((j) => j < k).pop(), next = sure.find((j) => j > k);
+    const lo = prev != null ? cells[prev].name : null, hi = next != null ? cells[next].name : null;
+    const fits = (n) => (lo == null || cmp(n, lo) * dir >= 0) && (hi == null || cmp(hi, n) * dir >= 0);
+    const pick = c.top.find((t) => fits(t.name));
+    if (pick && pick.d < 140) Object.assign(c, { name: pick.name, pet: pick.pet, d: pick.d, unsure: false, ordered: true });
+  });
 }
 const rowKey = (row) => row.map((c) => (c.empty ? "-" : (c.name || "?") + (c.badge ? "*" : ""))).join("|");
 
@@ -103,13 +139,17 @@ export function rowCollector() {
   return {
     rows,
     add(fr) {
-      // any number of rows: the longest run of rows already read at the end that the new view starts with is the overlap
-      const k = fr.map(rowKey), last = rows.slice(-k.length).map(rowKey);
+      // a view is placed where it fits among the rows already read, so scrolling back and forth never counts a row twice:
+      // all of it already read anywhere -> nothing new; it starts with the last rows -> only the rows below are added;
+      // it ends with the first rows (scrolled above the start) -> only the rows above are added
+      const k = fr.map(rowKey), have = rows.map(rowKey);
       if (k.every((x) => x.split("|").every((c) => c === "-"))) return 0;
-      for (let o = Math.min(k.length, last.length); o > 0; o--) if (last.slice(-o).every((x, j) => x === k[j])) { const add = fr.slice(o); rows.push(...add); return add.length; }
+      for (let p = 0; p + k.length <= have.length; p++) if (k.every((x, j) => have[p + j] === x)) return 0;
+      for (let o = Math.min(k.length - 1, have.length); o > 0; o--) if (have.slice(-o).every((x, j) => x === k[j])) { const add = fr.slice(o); rows.push(...add); return add.length; }
+      for (let o = Math.min(k.length - 1, have.length); o > 0; o--) if (have.slice(0, o).every((x, j) => x === k[k.length - o + j])) { const add = fr.slice(0, k.length - o); rows.unshift(...add); return add.length; }
       rows.push(...fr); return fr.length;
     },
-    counts() { const m = new Map(); for (const r of rows) for (const c of r) if (!c.empty && c.badge && c.name && !c.pet && !c.unsure) m.set(c.name, (m.get(c.name) || 0) + 1); return m; },
+    counts() { byNameOrder(rows.flat()); /* the whole scrolled list in name order settles cells one view alone could not */ const m = new Map(); for (const r of rows) for (const c of r) if (!c.empty && c.badge && c.name && !c.pet && !c.unsure) m.set(c.name, (m.get(c.name) || 0) + 1); return m; },
     unsure() { return rows.flat().filter((c) => !c.empty && !c.pet && (c.unsure || !c.name)).length; },
   };
 }
@@ -138,7 +178,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const x0 = best(b.x, (x) => col(x, b.y, b.y + b.h)), x1 = best(b.x + b.w, (x) => col(x, b.y, b.y + b.h)), y0 = best(b.y, (y) => row(y, b.x, b.x + b.w)), y1 = best(b.y + b.h, (y) => row(y, b.x, b.x + b.w));
     return x1 - x0 > 20 && y1 - y0 > 10 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : b; };
   const say = (t) => { $("status").textContent = t; };
-  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); const L = readGrid.last; if (L?.auto && !drag) { cx.strokeStyle = "#0f0"; for (const x of L.xs) cx.strokeRect(b.x + x, b.y + L.ys[0], 0, L.ys.at(-1) - L.ys[0]); for (const y of L.ys) cx.strokeRect(b.x + L.xs[0], b.y + y, L.xs.at(-1) - L.xs[0], 0); } } };
+  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); const L = readGrid.last; if (L?.auto && !drag) { cx.strokeStyle = "#0f0"; for (const [ya, yb] of L.ys) for (const [xa, xb] of L.xs) cx.strokeRect(b.x + xa, b.y + ya, xb - xa, yb - ya); } } };
   const toSrc = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * cv.width, y: ((e.clientY - r.top) / r.height) * cv.height }; };
   cv.addEventListener("pointerdown", (e) => { const p = toSrc(e); drag = { x: p.x, y: p.y, w: 0, h: 0, x0: p.x, y0: p.y }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointerleave", () => { lp.hidden = true; });
