@@ -178,7 +178,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   $("rows").addEventListener("change", setGrid); $("cols").addEventListener("change", setGrid);
   // magnifier: 8× of the pixels around the pointer, with a cross on the exact pixel
   const lp = $("loupe"), lx = lp.getContext("2d");
-  const loupe = (e, p) => { if (!src) return; const Z = 8, R2 = 10, r = cv.getBoundingClientRect(), vr = cv.parentElement.getBoundingClientRect(); lp.hidden = false; lx.imageSmoothingEnabled = false; lx.fillStyle = "#000"; lx.fillRect(0, 0, 160, 160); lx.drawImage(cv, Math.round(p.x) - R2, Math.round(p.y) - R2, R2 * 2, R2 * 2, 0, 0, R2 * 2 * Z, R2 * 2 * Z); lx.strokeStyle = "#f0f"; lx.lineWidth = 1; lx.strokeRect(R2 * Z, R2 * Z, Z, Z);
+  const loupe = (e, p) => { if (!src) return; const Z = 8, R2 = 10, vr = cv.parentElement.getBoundingClientRect(); lp.hidden = false; lx.imageSmoothingEnabled = false; lx.fillStyle = "#000"; lx.fillRect(0, 0, 160, 160); lx.drawImage(cv, Math.round(p.x) - R2, Math.round(p.y) - R2, R2 * 2, R2 * 2, 0, 0, R2 * 2 * Z, R2 * 2 * Z); lx.strokeStyle = "#f0f"; lx.lineWidth = 1; lx.strokeRect(R2 * Z, R2 * Z, Z, Z);
     const left = e.clientX - vr.left + 24, top = e.clientY - vr.top + 24; lp.style.left = Math.min(left, vr.width - 164) + "px"; lp.style.top = Math.min(top, Math.max(0, vr.height - 164)) + "px"; };
   // snap: each edge moves (at most 4 px) to the strongest straight line in the picture (a cell border)
   const snap = (b) => { const w = cv.width, h = cv.height; let d; try { d = cx.getImageData(0, 0, w, h).data; } catch { return b; } const L = (x, y) => { const i = (Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4; return d[i] + d[i + 1] + d[i + 2]; };

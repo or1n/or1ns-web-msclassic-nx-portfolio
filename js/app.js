@@ -665,7 +665,6 @@ function renderHistory() {
     const groups = new Map(); for (const h of state.holdings) { const c = crateOf(h); const k = c ? crateLabel(c) : "Other"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(h); }
     series = [...groups.entries()].map(([name, hs], i) => ({ key: name, name, color: CHART_COLORS[i % CHART_COLORS.length], points: keep(portfolioSeries(hs, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true)).map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value })), releaseOf(hs[0])) })).filter((x) => x.points.length);
   } else if (state.histBy === "items") {
-    const crates = [...new Set(state.holdings.map((h) => { const c = crateOf(h); return c ? c.id : "other"; }))];
     series = state.holdings.map((h) => {
       const col = seriesColor(state.holdings.indexOf(h));   // one colour per item
       const paid = Number(h.buy_price) || null;
