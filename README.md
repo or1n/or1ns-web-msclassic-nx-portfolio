@@ -22,7 +22,7 @@ Part of [or1n's web hub](https://github.com/or1n/or1ns-web-hub) · repo `or1ns-w
 
 ## Run
 
-`node server.mjs` (or `Start Cash Portfolio.cmd`), then open http://127.0.0.1:8766/
+`node server.mjs` (or `Start Cash Portfolio.cmd`), then open http://127.0.0.1:8770/nx-portfolio/ (inside the hub)
 
 ## Built with
 

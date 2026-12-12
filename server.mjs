@@ -2,7 +2,7 @@
 // Keeps your data in data/: imports (history.json, raw CSVs in imports/), your portfolio (portfolio.json) and
 // settings (settings.json). It answers only on this PC and only to this app's own page (shared guard).
 //
-// Run:   node server.mjs      then open http://localhost:8766
+// Served by the MSClassic hub only: http://localhost:8770/nx-portfolio/
 import { createServer } from "node:http";
 import { shield } from "../../../shared/node/guard.mjs";
 import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
@@ -17,7 +17,7 @@ const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
 const DATA = resolve(ROOT, "..", "hub", "data", "cash-portfolio-market");
 const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "portfolio.json"), settings: join(DATA, "settings.json") };
-const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || 8766;   // inside the hub: the hub's port (its guard checks the Host)
+const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || 8770;   // inside the hub: the hub's port (its guard checks the Host)
 const HEADER = "x-cash-app";
 
 const num = (v, { min = 0, max = 1e15 } = {}) => {
@@ -250,5 +250,6 @@ export const handler = async (req, res) => {
 };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createServer(handler).listen(PORT, "127.0.0.1", () => console.log(`MSClassic NX Portfolio (alone, for testing): http://127.0.0.1:${PORT}`));
+  console.log("NX Portfolio runs inside the MSClassic hub: start apps/hub/Start MSClassic Hub.cmd, then open http://localhost:8770/nx-portfolio/");
+  process.exit(1);
 }
