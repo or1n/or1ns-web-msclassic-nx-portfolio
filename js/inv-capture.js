@@ -164,15 +164,16 @@ export function rowCollector() {
 // ---- the panel ----
 export function mountInvCapture(host, { items, moreItems, holdings, onAdd, priceOn, dateForPrice }) {
   host.innerHTML = `<div class="stack inv-cap">
+    <div class="tile-surface text-warn" role="alert" style="padding:12px;font-size:1.1em"><b>Before you start: sort the Cash Inventory by name.</b> In the game choose <b>Name ↓</b> or <b>Name ↑</b>, not <b>Newest</b>. The reader checks the order of names; with Newest the items are scattered and many are not recognised.</div>
     <p class="small muted">Open the Cash Shop in the game. Share the MapleStory window, drag a box around the whole <b>Cash Inventory</b> item area (set how many rows and columns of cells it shows; a magnifier follows the pointer and the edges snap to the cell lines), then scroll that inventory with the mouse wheel to the end. Only items with the red <b>C</b> (not worn, can be traded) are counted.</p>
     <div class="cluster"><button type="button" class="btn btn--primary" data-ic="share">Share the MapleStory window</button><button type="button" class="btn" data-ic="test">Try with a picture</button><input type="file" accept="image/*" data-ic="file" hidden><button type="button" class="btn" data-ic="reset" title="Mark the grid again">Mark the grid again</button><button type="button" class="btn" data-ic="stop" hidden>Stop sharing</button><label class="small">Rows <input class="input input--num" data-ic="rows" type="number" min="1" max="12" value="2" style="inline-size:4ch"></label><label class="small">Columns <input class="input input--num" data-ic="cols" type="number" min="1" max="12" value="6" style="inline-size:4ch"></label><span class="small" data-ic="status" role="status" aria-live="polite"></span></div>
     <div class="inv-cap__view" style="position:relative"><canvas data-ic="canvas"></canvas><canvas data-ic="loupe" width="160" height="160" hidden style="position:absolute;pointer-events:none;border:2px solid #ff0;border-radius:8px;image-rendering:pixelated;box-shadow:0 4px 14px #0008"></canvas></div>
     <div data-ic="result"></div></div>`;
   const $ = (k) => host.querySelector(`[data-ic="${k}"]`), cv = $("canvas"), cx = cv.getContext("2d", { willReadFrequently: true });
   let src = null, stream = null, box = null, timer = null, lib = null, col = rowCollector(), drag = null;
-  try { box = JSON.parse(localStorage.getItem(KEY)); if (box?.rows) { ROWS = box.rows; COLS = box.cols; } } catch { /* none */ }
+  /* every opening starts fresh: no grid box, rows or columns from last time */ ROWS = 2; COLS = 6; try { localStorage.removeItem(KEY); } catch { /* blocked */ }
   $("rows").value = ROWS; $("cols").value = COLS;
-  const setGrid = () => { ROWS = Math.max(1, Math.min(12, Number($("rows").value) || 2)); COLS = Math.max(1, Math.min(12, Number($("cols").value) || 6)); if (box) { box.rows = ROWS; box.cols = COLS; try { localStorage.setItem(KEY, JSON.stringify(box)); } catch { /* blocked */ } } col = rowCollector(); draw(); };
+  const setGrid = () => { ROWS = Math.max(1, Math.min(12, Number($("rows").value) || 2)); COLS = Math.max(1, Math.min(12, Number($("cols").value) || 6)); if (box) { box.rows = ROWS; box.cols = COLS; } col = rowCollector(); draw(); };
   $("rows").addEventListener("change", setGrid); $("cols").addEventListener("change", setGrid);
   // magnifier: 8× of the pixels around the pointer, with a cross on the exact pixel
   const lp = $("loupe"), lx = lp.getContext("2d");
@@ -190,7 +191,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   cv.addEventListener("pointerdown", (e) => { const p = toSrc(e); drag = { x: p.x, y: p.y, w: 0, h: 0, x0: p.x, y0: p.y }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointerleave", () => { lp.hidden = true; });
   cv.addEventListener("pointermove", (e) => { const p0 = toSrc(e); if (!drag) draw(); loupe(e, p0); if (!drag) return; const p = p0; drag = { ...drag, x: Math.min(p.x, drag.x0), y: Math.min(p.y, drag.y0), w: Math.abs(p.x - drag.x0), h: Math.abs(p.y - drag.y0) }; draw(); });
-  cv.addEventListener("pointerup", () => { if (drag && drag.w > 30 && drag.h > 15) { box = { ...snap({ x: drag.x, y: drag.y, w: drag.w, h: drag.h }), rows: ROWS, cols: COLS }; try { localStorage.setItem(KEY, JSON.stringify(box)); } catch { /* blocked */ } col = rowCollector(); tick(); } drag = null; draw(); });
+  cv.addEventListener("pointerup", () => { if (drag && drag.w > 30 && drag.h > 15) { box = { ...snap({ x: drag.x, y: drag.y, w: drag.w, h: drag.h }), rows: ROWS, cols: COLS }; col = rowCollector(); tick(); } drag = null; draw(); });
 
   async function tick() {
     if (!src || !box) { draw(); say(src ? `Drag a box around the ${ROWS * COLS} item cells.` : ""); return; }
