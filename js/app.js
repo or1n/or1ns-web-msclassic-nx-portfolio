@@ -1124,7 +1124,7 @@ function mountSource() {
 
 (async () => {
   bind();
-  initShell({ appId: "nx", theme: false, cursor: false, themeKey: "theme", footer: {
+  initShell({ appId: "nx", arrange: ["#view-inventory", "#view-history"], theme: false, cursor: false, themeKey: "theme", footer: {
     about: "What your Cash Shop and crate items are worth, in meso and in real money. Prices come from cozy.markets (read by the Chrome extension) or from a meso.watch CSV you import.",
     sources: [
       { name: "cozy.markets", url: "https://cozy.markets/items?sort=level&cat=Cash", used: "usual prices of every Cash item, read by the Chrome extension", ageFrom: "cozy" },
