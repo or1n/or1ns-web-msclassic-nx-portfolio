@@ -57,7 +57,7 @@ const iconImg = (item) => (item?.icon
   ? html`<img class="pixel-icon item-icon" src=${item.icon} alt="" loading="lazy">`
   : html`<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
 /** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img, via maplestory.io), kept locally. */
-const SHOP = html`<img class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
+const SHOP = html`<img loading="lazy" decoding="async" class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 const crateIcon = (c, size = 28) => (c
   ? html`<span class="crate-ico" title=${crateLabel(c)}>${c.icon ? html`<img src=${c.icon} alt=${crateLabel(c)} width=${size} height=${size} loading="lazy">` : html`<span>${crateLabel(c).slice(0, 2)}</span>`}</span>`
@@ -86,7 +86,7 @@ const showMoney = () => prefs().show_money;
 const avatarUrl = (p) => (p?.avatar ? `${BASE}/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
 const avatarView = (p, size = 28) => {
   const u = avatarUrl(p);
-  return u ? html`<img class="avatar__img" src=${u} alt="" width=${size} height=${size}>` : html`<span class="avatar__letter">${(p?.name || "?").slice(0, 1).toUpperCase()}</span>`;
+  return u ? html`<img loading="lazy" decoding="async" class="avatar__img" src=${u} alt="" width=${size} height=${size}>` : html`<span class="avatar__letter">${(p?.name || "?").slice(0, 1).toUpperCase()}</span>`;
 };
 /** A money rate is entered and shown per 1,000 meso (e.g. €0.0266); it is kept as meso per 1 unit. */
 const per1k = (mesoPerUnit) => (mesoPerUnit ? 1000 / mesoPerUnit : null);
@@ -121,7 +121,7 @@ const market = () => {
 // The hub (nexon.com sale and rates pages) is the authority on when each crate ran and what it can give, and at what rate.
 async function applyHubCrates() {
   try {
-    const r = await fetch("http://127.0.0.1:8770/api/crate-index", { cache: "no-store" });
+    const r = await fetch("/api/crate-index");
     if (!r.ok) return;
     const idx = await r.json();
     for (const run of idx.crates) {
@@ -136,17 +136,17 @@ async function applyHubCrates() {
 let INFL = null;
 const inflAt = (ms) => { if (!INFL?.days?.length) return null; const t = new Date(ms).toISOString().slice(0, 10); let v = INFL.days[0].index; for (const d of INFL.days) { if (d.t > t) break; v = d.index; } return v; };
 async function loadInflation() {
-  try { const r = await fetch("http://127.0.0.1:8770/api/inflation", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
+  try { const r = await fetch("/api/inflation"); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
 }
 /** Per item from the hub: worn (ClassicRank), sold ever, volume, NX rate, 30-day forecast and buy / hold / sell. */
 let INS = new Map(), INS_META = null;
 async function loadInsights() {
-  try { const r = await fetch("http://127.0.0.1:8770/api/cash-insights", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderAll(); } catch { /* hub off: no insight columns */ }
+  try { const r = await fetch("/api/cash-insights"); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderAll(); } catch { /* hub off: no insight columns */ }
 }
 const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
 let FC = new Map();
-loadForecast({ all: true }, "http://127.0.0.1:8770").then((m) => { FC = m; renderAll(); });
+loadForecast({ all: true }, "").then((m) => { FC = m; renderAll(); });
 const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 function adviceView(x) {
@@ -159,7 +159,7 @@ async function loadHubHistory() {
   try {
     const names = [...new Set(state.holdings.map((h) => h.name))];
     if (!names.length) return;
-    const r = await fetch("http://127.0.0.1:8770/api/history-batch?names=" + encodeURIComponent(names.join("|")), { cache: "no-store" });
+    const r = await fetch("/api/history-batch?names=" + encodeURIComponent(names.join("|")));
     if (!r.ok) return;
     const { series } = await r.json(), days = new Map();
     for (const [name, pts] of Object.entries(series || {})) for (const p of pts) { if (!days.has(p.t)) days.set(p.t, []); days.get(p.t).push({ name, typical: p.price, sales: p.n }); }
@@ -316,7 +316,7 @@ function pfCell(c, r) {
 function groupCell(c, node, { open }) {
   const t = node.totals;
   switch (c.key) {
-    case "name": return html`<button type="button" class="tt-toggle" data-toggle-node=${node.id} aria-expanded=${String(open)} title=${`${open ? "Close" : "Open"} this crate`}>${TT_CHEV}${node.crate?.icon ? html`<img class="item-icon" src=${node.crate.icon} alt="" width="24" height="24">` : ""}<span class="tt-name">${node.name}</span></button>${releaseLabel(node.crate) ? html` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${releaseLabel(node.crate)}</span>` : ""}`;
+    case "name": return html`<button type="button" class="tt-toggle" data-toggle-node=${node.id} aria-expanded=${String(open)} title=${`${open ? "Close" : "Open"} this crate`}>${TT_CHEV}${node.crate?.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${node.crate.icon} alt="" width="24" height="24">` : ""}<span class="tt-name">${node.name}</span></button>${releaseLabel(node.crate) ? html` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${releaseLabel(node.crate)}</span>` : ""}`;
     case "crate": return html`<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
     case "qty": return html`<span class="strong">${t.qty}</span>`;
     case "costTotal": return meso(t.cost);
@@ -538,7 +538,7 @@ function renderMarket() {
 function renderCrateFilter() {
   const btn = (id, inner, label) => html`<button type="button" class=${`crate-pick__btn${state.mkCrate === id ? " is-active" : ""}`} data-crate=${id} aria-pressed=${String(state.mkCrate === id)} title=${label} aria-label=${label}>${inner}</button>`;
   fresh([btn("all", "All", "All crates and Cash Shop items"),
-    ...state.catalog.crates.map((c) => btn(c.id, c.icon ? html`<img src=${c.icon} alt="" width="28" height="28">` : crateText(c).slice(0, 2), crateText(c))),
+    ...state.catalog.crates.map((c) => btn(c.id, c.icon ? html`<img loading="lazy" decoding="async" src=${c.icon} alt="" width="28" height="28">` : crateText(c).slice(0, 2), crateText(c))),
     btn("shop", SHOP, "Cash Shop (not from a crate)")], $("mk-crate"));
 }
 
@@ -595,7 +595,7 @@ function renderCrates() {
     const c = s.crate;
     const ratio = m.evFx != null && m.price ? m.evFx / m.price : null;
     return html`<tr>
-      <td><a class="item-cell" href=${`#crate-${c.id}`}>${c.icon ? html`<img class="item-icon" src=${c.icon} alt="" width="32" height="32">` : ""}<span><span class="strong">${crateText(c)}</span><br><span class="small muted" title=${c.window ? `UTC: ${c.window}` : ""}>${c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : ""}${c.window ? ` · ${shortWindow(c.window)}` : ""}</span></span></a></td>
+      <td><a class="item-cell" href=${`#crate-${c.id}`}>${c.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${c.icon} alt="" width="32" height="32">` : ""}<span><span class="strong">${crateText(c)}</span><br><span class="small muted" title=${c.window ? `UTC: ${c.window}` : ""}>${c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : ""}${c.window ? ` · ${shortWindow(c.window)}` : ""}</span></span></a></td>
       <td class="num">${s.items.length}</td>
       <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${meso(s.ev)}</td>
       <td class="num" title="Mesos of expected worth you get for 1,000 NX (worth of one ÷ NX price × 1,000)">${s.perNx == null ? "—" : nxPer1k(s.perNx)}</td>
@@ -613,7 +613,7 @@ function renderCrates() {
     const better = m.mesoCost != null ? chanceAtLeast(s, m.mesoCost) : null;
     const items = [...s.items].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     return html`<details class="tile-surface panel" id=${`crate-${c.id}`}>
-      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? html`<img class="item-icon" src=${c.icon} alt="" width="28" height="28">` : ""}<span class="strong">${crateText(c)}</span>
+      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${c.icon} alt="" width="28" height="28">` : ""}<span class="strong">${crateText(c)}</span>
         <span class="small muted">${s.items.length} items · worth ${meso(s.ev)}${better != null ? ` · ${pct(better, 0).replace("+", "")} chance of more than its price` : ""}</span></div>
         <div class="panel__tools"><a class="small" href=${c.rates_url || c.source_url || ""} target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
           <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
@@ -1150,5 +1150,5 @@ function mountSource() {
   } catch (e) {
     toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
   }
-  import("http://127.0.0.1:8770/formulas/math/nx.mjs").then((m) => addMathPanel({ render: m.nxMath })).catch(() => {});   // from the hub; the app works without it
+  import("/formulas/math/nx.mjs").then((m) => addMathPanel({ render: m.nxMath })).catch(() => {});   // from the hub; the app works without it
 })();
