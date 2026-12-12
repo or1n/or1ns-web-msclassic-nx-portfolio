@@ -9,7 +9,7 @@ import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/us
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { send, readJson, serveFile, guard } from "../../../shared/node/http.mjs";
+import { send, readJson, serveFile, guard, isSharedAsset } from "../../../shared/node/http.mjs";
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 import { createBuildToken } from "../../../shared/node/build-token.mjs";
 
@@ -234,7 +234,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }
     if (url.pathname.startsWith("/shared/")) {
       const rel = decodeURIComponent(url.pathname.slice("/shared/".length));
-      if (!/^(design|js|assets)\//.test(rel) && rel !== "apps.json") return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
+      if (!isSharedAsset(rel) && rel !== "apps.json") return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
       return await serveFile(res, SHARED, rel);
     }
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
