@@ -8,7 +8,7 @@ import { shield } from "../../../shared/node/guard.mjs";
 import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { send, readJson, serveFile, guard, isSharedAsset } from "../../../shared/node/http.mjs";
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 import { createBuildToken } from "../../../shared/node/build-token.mjs";
@@ -17,7 +17,7 @@ const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
 const DATA = resolve(ROOT, "..", "hub", "data", "cash-portfolio-market");
 const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "portfolio.json"), settings: join(DATA, "settings.json") };
-const PORT = Number(process.env.PORT) || 8766;
+const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || 8766;   // inside the hub: the hub's port (its guard checks the Host)
 const HEADER = "x-cash-app";
 
 const num = (v, { min = 0, max = 1e15 } = {}) => {
@@ -221,7 +221,8 @@ async function api(req, res, url) {
 }
 
 const buildToken = createBuildToken([ROOT, SHARED]);
-const server = createServer(async (req, res) => {
+// mounted by the hub under /nx-portfolio/ (one server for every MSClassic app); `node server.mjs` alone still works for testing
+export const handler = async (req, res) => {
   if (shield(req, res)) return;   // privacy headers, robots.txt, no scrapers, human-pace limit for anyone but this PC
   try {
     const blocked = guard(req, { port: PORT, header: HEADER });
@@ -243,12 +244,11 @@ const server = createServer(async (req, res) => {
     return await serveFile(res, ROOT, rel);
   } catch (err) {
     if (err.code === "ENOENT") return send(res, 404, "Not found", "text/plain; charset=utf-8");
-    console.error(err);
+    if (req.suite) req.suite.log.error(`nx-portfolio ${req.method} ${req.url} failed`, { err }); else console.error(err);
     send(res, err.status || 500, { error: err.message });
   }
-});
+};
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log(`MSClassic NX Portfolio: http://localhost:${PORT}`);
-  console.log(`Data folder: ${DATA}`);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  createServer(handler).listen(PORT, "127.0.0.1", () => console.log(`MSClassic NX Portfolio (alone, for testing): http://127.0.0.1:${PORT}`));
+}
