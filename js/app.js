@@ -1,17 +1,17 @@
 // MSClassic Cash Portfolio: page wiring. Logic lives in core.js (pure, tested); shared UI comes from /shared/.
-import { initTheme, initTabs, CHEV, initPanels } from "/shared/js/ui.mjs";
+import { initTheme, initTabs, initPanels } from "/shared/js/ui.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
 import { hubPriceList, hub } from "/shared/js/hub.mjs";
-import { esc } from "/shared/js/kit.mjs";
 import { nxPer1k } from "/shared/js/bento.mjs";
-import { loadForecast, forecastCell, forecastSortValue, FORECAST_TITLE } from "/shared/js/forecast.mjs";
+import { loadForecast, forecastView, forecastSortValue, FORECAST_TITLE } from "/shared/js/forecast.mjs";
 import { trimImage } from "/shared/js/image.mjs";
 import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
 import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
-import { treeTableHtml } from "/shared/js/tree-table.mjs";
+import { treeTableView } from "/shared/js/tree-table.mjs";
+import { html, render, fresh, nothing } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
@@ -54,15 +54,17 @@ const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-
   .replace(/^([A-Z][a-z]{2})[a-z]*/, "$1")).join(" – ");
 // Item icons at 100 %: the shared .pixel-icon box (--icon-box) fits the largest game icon, nothing is scaled.
 const iconImg = (item) => (item?.icon
-  ? `<img class="pixel-icon item-icon" src="${esc(item.icon)}" alt="" loading="lazy">`
-  : `<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
+  ? html`<img class="pixel-icon item-icon" src=${item.icon} alt="" loading="lazy">`
+  : html`<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
 /** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img, via maplestory.io), kept locally. */
-const SHOP = `<img class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
+const SHOP = html`<img class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 const crateIcon = (c, size = 28) => (c
-  ? `<span class="crate-ico" title="${esc(crateLabel(c))}">${c.icon ? `<img src="${esc(c.icon)}" alt="${esc(crateLabel(c))}" width="${size}" height="${size}" loading="lazy">` : `<span>${esc(crateLabel(c).slice(0, 2))}</span>`}</span>`
-  : `<span class="crate-ico crate-ico--shop" title="Cash Shop (not from a crate)" aria-label="Cash Shop">${SHOP}</span>`);
-const TRASH = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
+  ? html`<span class="crate-ico" title=${crateLabel(c)}>${c.icon ? html`<img src=${c.icon} alt=${crateLabel(c)} width=${size} height=${size} loading="lazy">` : html`<span>${crateLabel(c).slice(0, 2)}</span>`}</span>`
+  : html`<span class="crate-ico crate-ico--shop" title="Cash Shop (not from a crate)" aria-label="Cash Shop">${SHOP}</span>`);
+const TRASH = html`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
+const CHEV = html`<span class="chev" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;
+const TT_CHEV = html`<span class="tt-chev" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;
 
 // ---------- server ----------
 async function api(path, body) {
@@ -82,9 +84,9 @@ function setPref(patch) {
 }
 const showMoney = () => prefs().show_money;
 const avatarUrl = (p) => (p?.avatar ? `${BASE}/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
-const avatarHtml = (p, size = 28) => {
+const avatarView = (p, size = 28) => {
   const u = avatarUrl(p);
-  return u ? `<img class="avatar__img" src="${esc(u)}" alt="" width="${size}" height="${size}">` : `<span class="avatar__letter">${esc((p?.name || "?").slice(0, 1).toUpperCase())}</span>`;
+  return u ? html`<img class="avatar__img" src=${u} alt="" width=${size} height=${size}>` : html`<span class="avatar__letter">${(p?.name || "?").slice(0, 1).toUpperCase()}</span>`;
 };
 /** A money rate is entered and shown per 1,000 meso (e.g. €0.0266); it is kept as meso per 1 unit. */
 const per1k = (mesoPerUnit) => (mesoPerUnit ? 1000 / mesoPerUnit : null);
@@ -147,10 +149,10 @@ let FC = new Map();
 loadForecast({ all: true }, "http://127.0.0.1:8770").then((m) => { FC = m; renderAll(); });
 const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
-function adviceHtml(x) {
-  if (!x?.action) return `<span class="muted small">—</span>`;
+function adviceView(x) {
+  if (!x?.action) return html`<span class="muted small">—</span>`;
   const tip = `Score ${x.score}/100 against the average Cash Shop item. Forecast 30 days: ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}% (${meso(x.predict_30d)}). Worn ${num0(x.worn)} (7 days ${num0(x.worn_7d)}), ever listed ${num0(x.listed_now)}, sold ${num0(x.sold_total)}.`;
-  return `<span class="badge badge--delta ${x.action === "buy" ? "up" : x.action === "sell" ? "down" : ""}" title="${esc(tip)}">${x.action} · ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}%</span>`;
+  return html`<span class=${`badge badge--delta ${x.action === "buy" ? "up" : x.action === "sell" ? "down" : ""}`} title=${tip}>${x.action} · ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}%</span>`;
 }
 async function loadHubHistory() {
   loadInflation(); loadInsights();
@@ -224,7 +226,7 @@ function renderInfo() {
   const p = me();
   $("profile-name").textContent = p ? p.name : "Make a profile";
   $("profile-sub").textContent = p ? [p.real_name, p.discord ? `@${p.discord}` : ""].filter(Boolean).join(" · ") : "";
-  $("profile-avatar").innerHTML = p ? avatarHtml(p, 48) : "+";
+  fresh(p ? avatarView(p, 48) : "+", $("profile-avatar"));
 }
 
 // ---------- portfolio ----------
@@ -260,53 +262,53 @@ function renderSummary() {
   const r = newestRate(state.snapshots, cur());
   const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
   const oldest = rows.filter((x) => x.buyRate).sort((a, b) => a.buyRate.taken_at.localeCompare(b.buyRate.taken_at))[0];
-  const stat = (label, value, note = "", cls = "", tip = "") => `<div class="stat"${tip ? ` title="${esc(tip)}"` : ""}><div class="stat__label">${esc(label)}</div><div class="stat__value ${cls}">${value}</div>${note ? `<div class="stat__note">${note}</div>` : ""}</div>`;
+  const stat = (label, value, note = "", cls = "", tip = "") => html`<div class="stat" title=${tip || nothing}><div class="stat__label">${label}</div><div class=${`stat__value ${cls}`}>${value}</div>${note ? html`<div class="stat__note">${note}</div>` : ""}</div>`;
   const sells = rows.filter((x) => ins(x.item.name)?.action === "sell").length;
-  $("summary").innerHTML = [
+  fresh([
     INS_META?.nx_rate ? stat("NX rate", nxPer1k(INS_META.nx_rate), "median of the items bought with NX", "", "Price ÷ NX price over every NX item with 5+ sales") : "",
     INS.size ? stat("To let go", String(sells), "items scoring under the Cash Shop average", sells ? "down" : "", "Advice 'sell': their forecast is under the average Cash Shop item; selling frees mesos for items that rise") : "",
-    stat("Worth now", esc(meso(t.value)), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
-    stat("Paid", esc(meso(t.cost)), "what you entered", "", full(t.cost)),
-    stat("Gain in meso", esc(signed(t.pl, meso)), esc(pct(t.plPct)), tone(t.pl), full(t.pl)),
+    stat("Worth now", meso(t.value), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
+    stat("Paid", meso(t.cost), "what you entered", "", full(t.cost)),
+    stat("Gain in meso", signed(t.pl, meso), pct(t.plPct), tone(t.pl), full(t.pl)),
     ...(showMoney() ? [
-    stat(`Worth in ${cur()}`, esc(money(t.valueFx)), r ? esc(fmtPer1k(r.rate)) : "set a money rate"),
-    stat(`Gain in ${cur()}`, esc(money(t.plFx)), t.costFx ? esc(pct(t.plFx / t.costFx)) : "needs a rate at buy time", tone(t.plFx),
+    stat(`Worth in ${cur()}`, money(t.valueFx), r ? fmtPer1k(r.rate) : "set a money rate"),
+    stat(`Gain in ${cur()}`, money(t.plFx), t.costFx ? pct(t.plFx / t.costFx) : "needs a rate at buy time", tone(t.plFx),
       "Real money now minus what you paid in real money then."),
-    stat("Meso vs money", infl == null ? "—" : esc(pct(infl)), oldest ? `since ${esc(oldest.buyRate.taken_at.slice(0, 10))}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
+    stat("Meso vs money", infl == null ? "—" : pct(infl), oldest ? `since ${oldest.buyRate.taken_at.slice(0, 10)}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
       infl > 0 ? "is-down" : infl < 0 ? "is-up" : "", "How many more meso one unit of money buys now than at your oldest purchase."),
     ] : []),
-  ].join("");
+  ], $("summary"));
 }
 
 function pfCell(c, r) {
   const h = r.h;
   switch (c.key) {
-    case "name": return `<div class="item-cell">${state.sort.column ? "" : `<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.item.name)}" title="${esc(r.item.name)}${h.note ? ` · ${h.note}` : ""}: price history">${esc(r.item.name)}</button>${h.note ? `<span class="note-dot" title="${esc(h.note)}" aria-label="Note: ${esc(h.note)}">✎</span>` : ""}</div>`;
+    case "name": return html`<div class="item-cell">${state.sort.column ? "" : html`<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info=${r.item.name} title=${`${r.item.name}${h.note ? ` · ${h.note}` : ""}: price history`}>${r.item.name}</button>${h.note ? html`<span class="note-dot" title=${h.note} aria-label=${`Note: ${h.note}`}>✎</span>` : ""}</div>`;
     case "crate": return crateIcon(r.crate);
-    case "qty": return `<div class="stepper stepper--sm" data-id="${esc(h.id)}" title="Scroll over it, or use − and +">
+    case "qty": return html`<div class="stepper stepper--sm" data-id=${h.id} title="Scroll over it, or use − and +">
       <button type="button" data-step="-1" aria-label="One less">−</button>
-      <input type="text" inputmode="numeric" value="${esc(h.qty)}" data-edit="qty" data-id="${esc(h.id)}" aria-label="Amount of ${esc(r.item.name)}">
+      <input type="text" inputmode="numeric" .value=${String(h.qty ?? "")} data-edit="qty" data-id=${h.id} aria-label=${`Amount of ${r.item.name}`}>
       <button type="button" data-step="1" aria-label="One more">+</button></div>`;
-    case "cost": return `<input class="cell-input input--num" type="text" inputmode="numeric" value="${esc(h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US"))}" placeholder="meso" data-edit="buy_price" data-id="${esc(h.id)}" aria-label="Paid each for ${esc(r.item.name)}" title="Meso you paid for one. You can type 9.5M or 250K.">`;
-    case "costTotal": return r.cost == null ? "—" : `<span class="${r.qty > 1 ? "" : "muted"}" title="${esc(full(r.cost))}">${esc(meso(r.cost))}</span>`;
+    case "cost": return html`<input class="cell-input input--num" type="text" inputmode="numeric" .value=${h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US")} placeholder="meso" data-edit="buy_price" data-id=${h.id} aria-label=${`Paid each for ${r.item.name}`} title="Meso you paid for one. You can type 9.5M or 250K.">`;
+    case "costTotal": return r.cost == null ? "—" : html`<span class=${r.qty > 1 ? "" : "muted"} title=${full(r.cost)}>${meso(r.cost)}</span>`;
     case "bought": {
       const rel = h.bought_at === "release";
       const start = crateStart(r.crate);
-      return `<div class="bought">
-        <select class="cell-input" data-edit="bought_mode" data-id="${esc(h.id)}" aria-label="Bought on release or on a date">
-          <option value="release"${rel ? " selected" : ""}${start ? "" : " disabled"}>Release${start ? ` · ${esc(new Date(start + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</option>
-          <option value="date"${rel ? "" : " selected"}>Date</option></select>
-        ${rel ? "" : `<input class="cell-input" type="date" value="${esc(h.bought_at || "")}" data-edit="bought_at" data-id="${esc(h.id)}" aria-label="Bought on">`}</div>`;
+      return html`<div class="bought">
+        <select class="cell-input" data-edit="bought_mode" data-id=${h.id} aria-label="Bought on release or on a date">
+          <option value="release" ?selected=${rel} ?disabled=${!start}>Release${start ? ` · ${new Date(start + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}</option>
+          <option value="date" ?selected=${!rel}>Date</option></select>
+        ${rel ? "" : html`<input class="cell-input" type="date" .value=${h.bought_at || ""} data-edit="bought_at" data-id=${h.id} aria-label="Bought on">`}</div>`;
     }
-    case "price": return `<span class="${tone(r.change_24h)}" title="${esc(r.priced_at ? `Typical price, import of ${when(r.priced_at)}${r.change_24h ? ` · 24h ${pct(r.change_24h / 100, 0)}` : ""}` : "No price in your imports yet")}">${esc(meso(r.price))}</span>`;
-    case "value": return `<span class="strong" title="${esc(full(r.value))}">${esc(meso(r.value))}</span>`;
-    case "pl": return r.pl == null ? "—" : `<span class="${tone(r.pl)}" title="${esc(full(r.pl))}">${esc(signed(r.pl, meso))}</span>`;
-    case "plPct": return r.plPct == null ? "—" : `<span class="badge badge--delta ${tone(r.plPct)}">${esc(pct(r.plPct))}</span>`;
-    case "worn": { const x = ins(r.item.name); return x?.worn == null ? `<span class="muted">—</span>` : `<span title="${esc(`7 days ${num0(x.worn_7d)} · 1 day ${num0(x.worn_1d)} · rank ${x.worn_rank ?? "—"}`)}">${num0(x.worn)}</span>`; }
-    case "advice": return `${adviceHtml(ins(r.item.name))}<div class="small">${forecastCell(fc(r.item.name))}</div>`;
-    case "valueFx": return esc(money(r.valueFx));
-    case "plFx": return r.plFx == null ? `<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : `<span class="${tone(r.plFx)}" title="${r.inflation ? esc(`Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought`) : ""}">${esc(money(r.plFx))}</span>`;
-    case "actions": return `<button class="icon-btn icon-btn--danger" type="button" data-remove="${esc(h.id)}" aria-label="Remove ${esc(r.item.name)}" title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
+    case "price": return html`<span class=${tone(r.change_24h)} title=${r.priced_at ? `Typical price, import of ${when(r.priced_at)}${r.change_24h ? ` · 24h ${pct(r.change_24h / 100, 0)}` : ""}` : "No price in your imports yet"}>${meso(r.price)}</span>`;
+    case "value": return html`<span class="strong" title=${full(r.value)}>${meso(r.value)}</span>`;
+    case "pl": return r.pl == null ? "—" : html`<span class=${tone(r.pl)} title=${full(r.pl)}>${signed(r.pl, meso)}</span>`;
+    case "plPct": return r.plPct == null ? "—" : html`<span class=${`badge badge--delta ${tone(r.plPct)}`}>${pct(r.plPct)}</span>`;
+    case "worn": { const x = ins(r.item.name); return x?.worn == null ? html`<span class="muted">—</span>` : html`<span title=${`7 days ${num0(x.worn_7d)} · 1 day ${num0(x.worn_1d)} · rank ${x.worn_rank ?? "—"}`}>${num0(x.worn)}</span>`; }
+    case "advice": return html`${adviceView(ins(r.item.name))}<div class="small">${forecastView(fc(r.item.name))}</div>`;
+    case "valueFx": return money(r.valueFx);
+    case "plFx": return r.plFx == null ? html`<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : html`<span class=${tone(r.plFx)} title=${r.inflation ? `Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought` : ""}>${money(r.plFx)}</span>`;
+    case "actions": return html`<button class="icon-btn icon-btn--danger" type="button" data-remove=${h.id} aria-label=${`Remove ${r.item.name}`} title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
     default: return "";
   }
 }
@@ -314,15 +316,15 @@ function pfCell(c, r) {
 function groupCell(c, node, { open }) {
   const t = node.totals;
   switch (c.key) {
-    case "name": return `<button type="button" class="tt-toggle" data-toggle-node="${esc(node.id)}" aria-expanded="${open}" title="${open ? "Close" : "Open"} this crate">${CHEV.replace("chev", "tt-chev")}${node.crate?.icon ? `<img class="item-icon" src="${esc(node.crate.icon)}" alt="" width="24" height="24">` : ""}<span class="tt-name">${esc(node.name)}</span></button>${releaseLabel(node.crate) ? ` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${esc(releaseLabel(node.crate))}</span>` : ""}`;
-    case "crate": return `<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
-    case "qty": return `<span class="strong">${t.qty}</span>`;
-    case "costTotal": return esc(meso(t.cost));
-    case "value": return `<span class="strong" title="${esc(full(t.value))}">${esc(meso(t.value))}</span>`;
-    case "pl": return t.pl == null ? "—" : `<span class="${tone(t.pl)}">${esc(signed(t.pl, meso))}</span>`;
-    case "plPct": return t.plPct == null ? "—" : `<span class="badge badge--delta ${tone(t.plPct)}">${esc(pct(t.plPct))}</span>`;
-    case "valueFx": return esc(money(t.valueFx));
-    case "plFx": return t.plFx == null ? "—" : `<span class="${tone(t.plFx)}">${esc(money(t.plFx))}</span>`;
+    case "name": return html`<button type="button" class="tt-toggle" data-toggle-node=${node.id} aria-expanded=${String(open)} title=${`${open ? "Close" : "Open"} this crate`}>${TT_CHEV}${node.crate?.icon ? html`<img class="item-icon" src=${node.crate.icon} alt="" width="24" height="24">` : ""}<span class="tt-name">${node.name}</span></button>${releaseLabel(node.crate) ? html` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${releaseLabel(node.crate)}</span>` : ""}`;
+    case "crate": return html`<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
+    case "qty": return html`<span class="strong">${t.qty}</span>`;
+    case "costTotal": return meso(t.cost);
+    case "value": return html`<span class="strong" title=${full(t.value)}>${meso(t.value)}</span>`;
+    case "pl": return t.pl == null ? "—" : html`<span class=${tone(t.pl)}>${signed(t.pl, meso)}</span>`;
+    case "plPct": return t.plPct == null ? "—" : html`<span class=${`badge badge--delta ${tone(t.plPct)}`}>${pct(t.plPct)}</span>`;
+    case "valueFx": return money(t.valueFx);
+    case "plFx": return t.plFx == null ? "—" : html`<span class=${tone(t.plFx)}>${money(t.plFx)}</span>`;
     default: return "";
   }
 }
@@ -332,10 +334,10 @@ function renderPortfolio() {
   const rows = pfRows();
   const host = $("pf-table");
   if (!state.holdings.length) {
-    host.innerHTML = `<div class="empty-state"><p class="strong">Your inventory is empty.</p><p class="small muted">Drag a cash item from the list below onto this window, or press + on its row.</p></div>`;
+    fresh(html`<div class="empty-state"><p class="strong">Your inventory is empty.</p><p class="small muted">Drag a cash item from the list below onto this window, or press + on its row.</p></div>`, host);
     return;
   }
-  if (!rows.length) { host.innerHTML = `<p class="empty">Nothing matches “${esc(state.pfFilter)}”.</p>`; return; }
+  if (!rows.length) { fresh(html`<p class="empty">Nothing matches “${state.pfFilter}”.</p>`, host); return; }
   const mode = prefs().view;
   state.group = mode === "crate";
   document.querySelectorAll(".win-tab[data-mode]").forEach((x) => { const on = x.dataset.mode === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", String(on)); });
@@ -347,7 +349,7 @@ function renderPortfolio() {
   const tree = state.group
     ? byCrate(rows).map((g) => ({ kind: "group", id: g.key, name: crateText(g.crate), crate: g.crate, totals: g.totals, children: g.rows.map(leaf) }))
     : rows.map(leaf);
-  host.innerHTML = treeTableHtml({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory", tableClass: "pf-table sort-table--rows" });
+  fresh(treeTableView({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory", tableClass: "pf-table sort-table--rows" }), host);
   // only your own order can be dragged (a sorted list has no place to drop into)
   host.querySelectorAll("tr.tt-row--item").forEach((tr) => { tr.draggable = !state.sort.column; tr.tabIndex = 0; });
   $("pf-hint").hidden = false;
@@ -364,17 +366,17 @@ function renderGrid(host, rows) {
   const t = totals(rows);
   const slots = sorted.map((r) => {
     const tip = [r.item.name, `×${r.qty}`, `Worth ${meso(r.value)}`, r.pl != null ? `Gain ${signed(r.pl, meso)} (${pct(r.plPct)})` : "", crateText(r.crate)].filter(Boolean).join(" · ");
-    return `<button type="button" class="inv-slot" data-info="${esc(r.item.name)}" title="${esc(tip)}" aria-label="${esc(tip)}">
-      ${r.item.icon ? `<img src="${esc(r.item.icon)}" alt="" loading="lazy">` : `<span class="muted">?</span>`}
-      ${r.qty > 1 ? `<span class="inv-slot__qty">${r.qty}</span>` : ""}
-      ${key === "plPct" && r.plPct != null ? `<span class="inv-slot__tag ${tone(r.plPct)}">${esc(pct(r.plPct, 0))}</span>` : key === "pl" && r.pl != null ? `<span class="inv-slot__tag ${tone(r.pl)}">${esc(signed(r.pl, meso))}</span>` : key === "value" && r.value != null ? `<span class="inv-slot__tag">${esc(meso(r.value))}</span>` : ""}
+    return html`<button type="button" class="inv-slot" data-info=${r.item.name} title=${tip} aria-label=${tip}>
+      ${r.item.icon ? html`<img src=${r.item.icon} alt="" loading="lazy">` : html`<span class="muted">?</span>`}
+      ${r.qty > 1 ? html`<span class="inv-slot__qty">${r.qty}</span>` : ""}
+      ${key === "plPct" && r.plPct != null ? html`<span class=${`inv-slot__tag ${tone(r.plPct)}`}>${pct(r.plPct, 0)}</span>` : key === "pl" && r.pl != null ? html`<span class=${`inv-slot__tag ${tone(r.pl)}`}>${signed(r.pl, meso)}</span>` : key === "value" && r.value != null ? html`<span class="inv-slot__tag">${meso(r.value)}</span>` : ""}
     </button>`;
   });
-  host.innerHTML = `<div class="ms-inv">
-    <div class="ms-inv__grid">${slots.join("")}</div>
-    <div class="ms-inv__foot"><span class="ms-inv__coin" aria-hidden="true"></span><span title="${esc(full(t.value))}">${esc(t.value == null ? "—" : Math.round(t.value).toLocaleString("en-US"))}</span>
-      <span class="small ${tone(t.pl)}">${t.pl == null ? "" : `${esc(signed(t.pl, meso))} · ${esc(pct(t.plPct))}`}</span></div>
-  </div>`;
+  fresh(html`<div class="ms-inv">
+    <div class="ms-inv__grid">${slots}</div>
+    <div class="ms-inv__foot"><span class="ms-inv__coin" aria-hidden="true"></span><span title=${full(t.value)}>${t.value == null ? "—" : Math.round(t.value).toLocaleString("en-US")}</span>
+      <span class=${`small ${tone(t.pl)}`}>${t.pl == null ? "" : `${signed(t.pl, meso)} · ${pct(t.plPct)}`}</span></div>
+  </div>`, host);
 }
 
 function setHolding(id, field, raw) {
@@ -412,20 +414,20 @@ function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crat
 
 async function addDialog(preset = "") {
   const prices = latestPrices(market());
-  const options = state.catalog.items.map((i) => `<option value="${esc(i.name)}"></option>`).join("");
+  const options = state.catalog.items.map((i) => html`<option value=${i.name}></option>`);
   const ok = await ask({
     title: "Add an item",
     ok: "Add",
-    html: `<div class="stack add-form">
+    html: html`<div class="stack add-form">
       <label class="field"><span class="field__label">Item</span>
-        <input class="input" name="name" list="all-items" value="${esc(preset)}" placeholder="Type to search" autocomplete="off" required></label>
+        <input class="input" name="name" list="all-items" value=${preset} placeholder="Type to search" autocomplete="off" required></label>
       <datalist id="all-items">${options}</datalist>
       <div class="add-form__row">
         <label class="field"><span class="field__label">Amount</span><input class="input" name="qty" type="number" min="1" step="1" value="1"></label>
         <label class="field"><span class="field__label">Paid each (meso)</span><input class="input" name="paid" placeholder="e.g. 9.5M" inputmode="numeric"></label>
-        <label class="field"><span class="field__label">Bought on</span><input class="input" name="date" type="date" value="${today()}"></label>
+        <label class="field"><span class="field__label">Bought on</span><input class="input" name="date" type="date" value=${today()}></label>
       </div>
-      <label class="field"><span class="field__label">Crate</span><select class="select" name="crate"><option value="">Found from the item</option>${state.catalog.crates.map((c) => `<option value="${esc(c.id)}">${esc(crateText(c))}</option>`).join("")}</select></label>
+      <label class="field"><span class="field__label">Crate</span><select class="select" name="crate"><option value="">Found from the item</option>${state.catalog.crates.map((c) => html`<option value=${c.id}>${crateText(c)}</option>`)}</select></label>
       <label class="field"><span class="field__label">Note</span><input class="input" name="note" placeholder="Optional"></label>
       <p class="small muted" id="add-price">Leave “Paid” empty to use today's price.</p>
     </div>`,
@@ -515,28 +517,29 @@ function renderMarket() {
   const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v || null; }, advice: (r) => ins(r.i.name)?.score, fc: (r) => forecastSortValue(fc(r.i.name)) }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
-  const head = MK_COLS.map((c) => c.sort === false ? `<th style="width:${c.width}"></th>` : `<th class="${c.cls || ""}" style="width:${c.width}" aria-sort="${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-mksort="${c.key}" title="${esc(c.tip)} Click to sort.">${esc(c.label)}</button></th>`).join("");
-  const body = rows.map((r) => `<tr data-item="${esc(r.i.name)}" draggable="true" class="${r.owned ? "is-owned" : ""}" title="Drag onto Inventory to add it">
-      <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(r.i.name)}" aria-label="Add ${esc(r.i.name)}" title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
-      <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info="${esc(r.i.name)}" title="${esc(r.i.name)}: price history">${esc(r.i.name)}</button></div></td>
-      <td class="num">${r.owned ? `<span class="badge badge--solid" title="You own ${r.owned}">×${r.owned}</span>` : `<span class="muted">—</span>`}</td>
-      <td class="small"><div class="crate-cell">${r.crates.length ? r.crates.map((c) => crateIcon(c, 24)).join("") + (r.rate != null ? ` <span class="muted">${r.rate}%</span>` : "") : `${crateIcon(null)}${r.i.nx_price ? ` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? ` <span class="muted">off sale</span>` : ""}`}</div></td>
-      <td class="num strong" title="${esc(full(r.price))}">${esc(meso(r.price))}</td>
-      <td class="num ${tone(r.change)}">${r.change == null ? "—" : esc(pct(r.change / 100, 0))}</td>
-      <td class="num ${tone(r.trend)}">${r.trend == null ? `<span class="muted small">${esc(r.p?.trend_note || "—")}</span>` : esc(pct(r.trend / 100, 0))}</td>
-      <td class="num ${r.sales != null && r.sales < 10 ? "muted" : ""}">${r.sales ?? "—"}</td>
-      ${((x) => `<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title="${esc(x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : "")}">${num0(x?.worn)}</td><td class="num" title="${esc(full(x?.volume))}">${esc(meso(x?.volume))}</td><td class="num">${x?.nx_rate ? `<span class="${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}">${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceHtml(x)}<div class="small">${forecastCell(fc(r.i.name))}</div></td>`)(ins(r.i.name))}</tr>`).join("");
-  $("mk-table").innerHTML = rows.length
-    ? `<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-    : `<p class="empty">No items match.</p>`;
+  const head = MK_COLS.map((c) => c.sort === false ? html`<th style=${`width:${c.width}`}></th>` : html`<th class=${c.cls || ""} style=${`width:${c.width}`} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
+  const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
+  const body = rows.map((r) => html`<tr data-item=${r.i.name} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
+      <td><button class="icon-btn icon-btn--soft" type="button" data-add=${r.i.name} aria-label=${`Add ${r.i.name}`} title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
+      <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info=${r.i.name} title=${`${r.i.name}: price history`}>${r.i.name}</button></div></td>
+      <td class="num">${r.owned ? html`<span class="badge badge--solid" title=${`You own ${r.owned}`}>×${r.owned}</span>` : html`<span class="muted">—</span>`}</td>
+      <td class="small"><div class="crate-cell">${r.crates.length ? html`${r.crates.map((c) => crateIcon(c, 24))}${r.rate != null ? html` <span class="muted">${r.rate}%</span>` : ""}` : html`${crateIcon(null)}${r.i.nx_price ? html` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? html` <span class="muted">off sale</span>` : ""}`}</div></td>
+      <td class="num strong" title=${full(r.price)}>${meso(r.price)}</td>
+      <td class=${`num ${tone(r.change)}`}>${r.change == null ? "—" : pct(r.change / 100, 0)}</td>
+      <td class=${`num ${tone(r.trend)}`}>${r.trend == null ? html`<span class="muted small">${r.p?.trend_note || "—"}</span>` : pct(r.trend / 100, 0)}</td>
+      <td class=${`num ${r.sales != null && r.sales < 10 ? "muted" : ""}`}>${r.sales ?? "—"}</td>
+      ${extra(ins(r.i.name), r.i.name)}</tr>`);
+  fresh(rows.length
+    ? html`<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+    : html`<p class="empty">No items match.</p>`, $("mk-table"));
 }
 
 /** Crate filter as a row of crate icons: All, each crate, Cash Shop. */
 function renderCrateFilter() {
-  const btn = (id, inner, label) => `<button type="button" class="crate-pick__btn${state.mkCrate === id ? " is-active" : ""}" data-crate="${esc(id)}" aria-pressed="${state.mkCrate === id}" title="${esc(label)}" aria-label="${esc(label)}">${inner}</button>`;
-  $("mk-crate").innerHTML = btn("all", "All", "All crates and Cash Shop items")
-    + state.catalog.crates.map((c) => btn(c.id, c.icon ? `<img src="${esc(c.icon)}" alt="" width="28" height="28">` : esc(crateText(c).slice(0, 2)), crateText(c))).join("")
-    + btn("shop", SHOP, "Cash Shop (not from a crate)");
+  const btn = (id, inner, label) => html`<button type="button" class=${`crate-pick__btn${state.mkCrate === id ? " is-active" : ""}`} data-crate=${id} aria-pressed=${String(state.mkCrate === id)} title=${label} aria-label=${label}>${inner}</button>`;
+  fresh([btn("all", "All", "All crates and Cash Shop items"),
+    ...state.catalog.crates.map((c) => btn(c.id, c.icon ? html`<img src=${c.icon} alt="" width="28" height="28">` : crateText(c).slice(0, 2), crateText(c))),
+    btn("shop", SHOP, "Cash Shop (not from a crate)")], $("mk-crate"));
 }
 
 /** One item's price over your imports, with a link to look it up on meso.watch yourself. */
@@ -547,19 +550,19 @@ async function itemInfo(name) {
   const crates = (item?.crates || []).map((id) => state.catalog.crates.find((c) => c.id === id)).filter(Boolean);
   const owned = state.holdings.filter((h) => h.name === name).reduce((s, h) => s + (Number(h.qty) || 0), 0);
   const first = series[0]?.price, last = series[series.length - 1]?.price;
-  const stat = (label, value, cls = "") => `<div class="stat"><div class="stat__label">${esc(label)}</div><div class="stat__value ${cls}">${value}</div></div>`;
+  const stat = (label, value, cls = "") => html`<div class="stat"><div class="stat__label">${label}</div><div class=${`stat__value ${cls}`}>${value}</div></div>`;
   const done = ask({
     title: name,
     ok: owned ? "Add one more" : "Add to inventory",
     cancel: "Close",
     wide: true,
-    html: `<div class="item-info">
-      <div class="item-info__head">${iconImg(item, 48)}<div class="small">${crates.length ? crates.map((c) => `${crateIcon(c, 22)} ${esc(crateText(c))}`).join("<br>") : "Cash Shop"}${owned ? `<div class="strong">You own ${owned}</div>` : ""}</div></div>
+    html: html`<div class="item-info">
+      <div class="item-info__head">${iconImg(item)}<div class="small">${crates.length ? crates.map((c, i) => html`${i ? html`<br>` : ""}${crateIcon(c, 22)} ${crateText(c)}`) : "Cash Shop"}${owned ? html`<div class="strong">You own ${owned}</div>` : ""}</div></div>
       <div class="stats stats--compact">
-        ${stat("Price now", esc(meso(p?.typical)))}
-        ${stat("24h", esc(p?.change_24h == null ? "—" : pct(p.change_24h / 100, 0)), tone(p?.change_24h))}
-        ${stat("7 days", esc(p?.trend_7d == null ? "—" : pct(p.trend_7d / 100, 0)), tone(p?.trend_7d))}
-        ${stat(`Since ${series[0] ? series[0].t.slice(0, 10) : "first import"}`, first && last ? esc(pct(last / first - 1, 0)) : "—", tone(first && last ? last - first : 0))}
+        ${stat("Price now", meso(p?.typical))}
+        ${stat("24h", p?.change_24h == null ? "—" : pct(p.change_24h / 100, 0), tone(p?.change_24h))}
+        ${stat("7 days", p?.trend_7d == null ? "—" : pct(p.trend_7d / 100, 0), tone(p?.trend_7d))}
+        ${stat(`Since ${series[0] ? series[0].t.slice(0, 10) : "first import"}`, first && last ? pct(last / first - 1, 0) : "—", tone(first && last ? last - first : 0))}
       </div>
       <div id="item-chart" class="item-info__chart"></div>
       <p class="small muted">${series.length} ${series.length === 1 ? "import" : "imports"} with a price. Each CSV you import adds a point. <a href="https://meso.watch/" target="_blank" rel="noopener">Look it up on meso.watch</a> for its full sales history, or <a href="https://msclassicfashion.com/en" target="_blank" rel="noopener">try it on at MSClassic Fashion</a>.</p>
@@ -587,47 +590,47 @@ function renderCrates() {
   const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => x.s.perNx ?? null, coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   const cols = [["name", "Crate"], ["items", "Items"], ["ev", "Worth of one"], ["perNx", "🪙 per 1K NX"], ["value", `Worth vs price (${cur()})`], ["coverage", "Priced"], ["top", "Best item"], ["owned", "You own"]];
-  const head = cols.map(([k, l]) => `<th class="${k === "name" ? "" : "num"}" style="width:${{ name: "330px", top: "220px" }[k] || "auto"}" aria-sort="${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-crsort="${k}" title="Sort by ${esc(l)}">${esc(l)}</button></th>`).join("");
+  const head = cols.map(([k, l]) => html`<th class=${k === "name" ? "" : "num"} style=${`width:${{ name: "330px", top: "220px" }[k] || "auto"}`} aria-sort=${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-crsort=${k} title=${`Sort by ${l}`}>${l}</button></th>`);
   const body = rows.map(({ s, m }) => {
     const c = s.crate;
     const ratio = m.evFx != null && m.price ? m.evFx / m.price : null;
-    return `<tr>
-      <td><a class="item-cell" href="#crate-${esc(c.id)}">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="32" height="32">` : ""}<span><span class="strong">${esc(crateText(c))}</span><br><span class="small muted" title="${esc(c.window ? `UTC: ${c.window}` : "")}">${esc(c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : "")}${c.window ? ` · ${esc(shortWindow(c.window))}` : ""}</span></span></a></td>
+    return html`<tr>
+      <td><a class="item-cell" href=${`#crate-${c.id}`}>${c.icon ? html`<img class="item-icon" src=${c.icon} alt="" width="32" height="32">` : ""}<span><span class="strong">${crateText(c)}</span><br><span class="small muted" title=${c.window ? `UTC: ${c.window}` : ""}>${c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : ""}${c.window ? ` · ${shortWindow(c.window)}` : ""}</span></span></a></td>
       <td class="num">${s.items.length}</td>
-      <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${esc(meso(s.ev))}</td>
-      <td class="num" title="Mesos of expected worth you get for 1,000 NX (worth of one ÷ NX price × 1,000)">${s.perNx == null ? "—" : esc(nxPer1k(s.perNx))}</td>
-      <td class="num" title="${m.price != null ? `One crate costs ${money(m.price)} at ${Math.round(nxPer())} NX per ${cur()}` : "Needs a money rate"}">${m.evFx == null ? "—" : `${esc(money(m.evFx))} <span class="muted">/ ${esc(money(m.price))}</span>${ratio != null ? `<div class="small ${ratio >= 1 ? "is-up" : "is-down"}">${esc(pct(ratio - 1, 0))}</div>` : ""}`}</td>
+      <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${meso(s.ev)}</td>
+      <td class="num" title="Mesos of expected worth you get for 1,000 NX (worth of one ÷ NX price × 1,000)">${s.perNx == null ? "—" : nxPer1k(s.perNx)}</td>
+      <td class="num" title=${m.price != null ? `One crate costs ${money(m.price)} at ${Math.round(nxPer())} NX per ${cur()}` : "Needs a money rate"}>${m.evFx == null ? "—" : html`${money(m.evFx)} <span class="muted">/ ${money(m.price)}</span>${ratio != null ? html`<div class=${`small ${ratio >= 1 ? "is-up" : "is-down"}`}>${pct(ratio - 1, 0)}</div>` : ""}`}</td>
       <td class="num" title="Share of the drop chance that has a market price">${Math.round(s.coverage * 100)}%</td>
-      <td class="small">${s.top ? `${esc(s.top.name)}<br><span class="muted">${esc(meso(s.top.price))} · ${s.top.rate}%</span>` : "—"}</td>
-      <td class="num">${s.owned ? `${s.owned}<div class="small muted">${esc(meso(s.ownedValue))}</div>` : ""}</td></tr>`;
-  }).join("");
-  $("crate-table").innerHTML = `<div class="table-wrap"><table class="sort-table crate-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+      <td class="small">${s.top ? html`${s.top.name}<br><span class="muted">${meso(s.top.price)} · ${s.top.rate}%</span>` : "—"}</td>
+      <td class="num">${s.owned ? html`${s.owned}<div class="small muted">${meso(s.ownedValue)}</div>` : ""}</td></tr>`;
+  });
+  fresh(html`<div class="table-wrap"><table class="sort-table crate-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`, $("crate-table"));
   $("crate-note").textContent = `Worth of one = Σ rate × price over priced items. Money uses ${Math.round(nxPer() || 1000)} NX per ${cur()}${state.settings.nx_per_usd === 1000 ? " (Nexon's list price)" : ""}.`;
 
-  $("crate-panels").innerHTML = all.map((s) => {
+  fresh(all.map((s) => {
     const c = s.crate;
     const m = crateMoney(s);
     const better = m.mesoCost != null ? chanceAtLeast(s, m.mesoCost) : null;
     const items = [...s.items].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
-    return `<details class="tile-surface panel" id="crate-${esc(c.id)}">
-      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? `<img class="item-icon" src="${esc(c.icon)}" alt="" width="28" height="28">` : ""}<span class="strong">${esc(crateText(c))}</span>
-        <span class="small muted">${s.items.length} items · worth ${esc(meso(s.ev))}${better != null ? ` · ${esc(pct(better, 0).replace("+", ""))} chance of more than its price` : ""}</span></div>
-        <div class="panel__tools"><a class="small" href="${esc(c.rates_url || c.source_url)}" target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
+    return html`<details class="tile-surface panel" id=${`crate-${c.id}`}>
+      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? html`<img class="item-icon" src=${c.icon} alt="" width="28" height="28">` : ""}<span class="strong">${crateText(c)}</span>
+        <span class="small muted">${s.items.length} items · worth ${meso(s.ev)}${better != null ? ` · ${pct(better, 0).replace("+", "")} chance of more than its price` : ""}</span></div>
+        <div class="panel__tools"><a class="small" href=${c.rates_url || c.source_url || ""} target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
           <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
       <div class="tile__body">
         <div class="table-wrap"><table class="sort-table"><thead><tr><th>Item</th><th class="num">Rate</th><th class="num">Price</th><th class="num">Rate × price</th><th class="num">Sales</th><th class="num">You own</th><th></th></tr></thead><tbody>
         ${items.map((i) => {
           const it = itemByName(i.name);
-          return `<tr data-item="${esc(i.name)}" draggable="true"><td><div class="item-cell">${iconImg(it)}<button type="button" class="link-btn" data-info="${esc(i.name)}">${esc(i.name)}</button></div></td>
-            <td class="num" title="${esc(i.rate_source === "nexon" ? "Nexon's published rate" : "meso.watch's rate: Nexon no longer publishes this edition's rates")}">${i.rate == null ? "—" : `${i.rate}%`}${i.rate_source === "meso.watch" ? " <span class='muted'>*</span>" : ""}</td>
-            <td class="num">${esc(meso(i.price))}</td>
-            <td class="num">${i.price != null && i.rate != null ? esc(meso((i.price * i.rate) / 100)) : "—"}</td>
+          return html`<tr data-item=${i.name} draggable="true"><td><div class="item-cell">${iconImg(it)}<button type="button" class="link-btn" data-info=${i.name}>${i.name}</button></div></td>
+            <td class="num" title=${i.rate_source === "nexon" ? "Nexon's published rate" : "meso.watch's rate: Nexon no longer publishes this edition's rates"}>${i.rate == null ? "—" : `${i.rate}%`}${i.rate_source === "meso.watch" ? html` <span class="muted">*</span>` : ""}</td>
+            <td class="num">${meso(i.price)}</td>
+            <td class="num">${i.price != null && i.rate != null ? meso((i.price * i.rate) / 100) : "—"}</td>
             <td class="num">${i.sales ?? "—"}</td><td class="num">${i.owned || ""}</td>
-            <td><button class="icon-btn icon-btn--soft" type="button" data-add="${esc(i.name)}" aria-label="Add ${esc(i.name)}" title="Add one at today's price">+</button></td></tr>`;
-        }).join("")}</tbody></table></div>
-        ${items.some((i) => i.rate_source === "meso.watch") ? `<p class="small muted">* Rate from meso.watch: Nexon's rate post now shows the newest edition only.</p>` : ""}
+            <td><button class="icon-btn icon-btn--soft" type="button" data-add=${i.name} aria-label=${`Add ${i.name}`} title="Add one at today's price">+</button></td></tr>`;
+        })}</tbody></table></div>
+        ${items.some((i) => i.rate_source === "meso.watch") ? html`<p class="small muted">* Rate from meso.watch: Nexon's rate post now shows the newest edition only.</p>` : ""}
       </div></details>`;
-  }).join("");
+  }), $("crate-panels"));
 }
 
 // ---------- purchases: every column sorts ----------
@@ -636,12 +639,12 @@ function drawPurchases() {
   const ph = purchaseHistory(state.holdings, market(), (h) => cratesOf(state.catalog, h.name)[0]);
   const cols = [["name", "Item"], ["qty", "Qty", 1], ["bought", "Bought"], ["paid", "Paid", 1], ["now", "Worth now", 1], ["pl", "Gain", 1], ["pct", "%", 1], ["day", "Day", 1], ["week", "Week", 1], ["month", "Month", 1]];
   ph.sort((a, b) => { const x = a[phSort.key], y = b[phSort.key]; if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(y) : x - y) * phSort.dir; });
-  const th = ([k, l, n]) => `<th class="${n ? "num" : ""}" aria-sort="${phSort.key === k ? (phSort.dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="tt-sort" data-ph="${k}">${l}${phSort.key === k ? (phSort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
-  $("purchases").innerHTML = ph.length
-    ? `<div class="table-wrap"><table class="sort-table"><thead><tr>${cols.map(th).join("")}</tr></thead><tbody>
-      ${ph.map((r) => `<tr><td><b>${esc(r.name)}</b></td><td class="num">${r.qty}</td><td>${esc(r.bought || "—")}${r.days != null ? ` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num is-meso">${r.paid == null ? "—" : esc(meso(r.paid))}</td><td class="num is-meso">${r.now == null ? "—" : esc(meso(r.now))}</td><td class="num ${tone(r.pl)}">${esc(signed(r.pl, meso))}</td><td class="num ${tone(r.pct)}">${esc(pct(r.pct))}</td><td class="num ${tone(r.day)}">${esc(pct(r.day))}</td><td class="num ${tone(r.week)}">${esc(pct(r.week))}</td><td class="num ${tone(r.month)}">${esc(pct(r.month))}</td></tr>`).join("")}
+  const th = ([k, l, n]) => html`<th class=${n ? "num" : ""} aria-sort=${phSort.key === k ? (phSort.dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-ph=${k}>${l}${phSort.key === k ? (phSort.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+  fresh(ph.length
+    ? html`<div class="table-wrap"><table class="sort-table"><thead><tr>${cols.map(th)}</tr></thead><tbody>
+      ${ph.map((r) => html`<tr><td><b>${r.name}</b></td><td class="num">${r.qty}</td><td>${r.bought || "—"}${r.days != null ? html` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num is-meso">${r.paid == null ? "—" : meso(r.paid)}</td><td class="num is-meso">${r.now == null ? "—" : meso(r.now)}</td><td class=${`num ${tone(r.pl)}`}>${signed(r.pl, meso)}</td><td class=${`num ${tone(r.pct)}`}>${pct(r.pct)}</td><td class=${`num ${tone(r.day)}`}>${pct(r.day)}</td><td class=${`num ${tone(r.week)}`}>${pct(r.week)}</td><td class=${`num ${tone(r.month)}`}>${pct(r.month)}</td></tr>`)}
       </tbody></table></div>`
-    : `<p class="empty">No purchases yet.</p>`;
+    : html`<p class="empty">No purchases yet.</p>`, $("purchases"));
 }
 document.addEventListener("click", (e) => { const by = e.target.closest?.("[data-by]"), rg = e.target.closest?.("[data-range]"); if (by) { state.histBy = by.dataset.by; renderHistory(); return; } if (rg) { state.histRange = rg.dataset.range; renderHistory(); return; } const b = e.target.closest?.("[data-ph]"); if (!b) return; const k = b.dataset.ph; phSort.dir = phSort.key === k ? -phSort.dir : (k === "name" || k === "bought" ? 1 : -1); phSort.key = k; drawPurchases(); });
 
@@ -676,21 +679,24 @@ function renderHistory() {
       ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => { const a0 = inflAt(all[0].t), a1 = inflAt(p.t); return a0 && a1 ? { t: p.t, y: p.cost * a1 / a0 } : null; }).filter(Boolean)) }]),
     ];
   }
-  $("hist-controls").innerHTML = (INFL ? `<p class="small muted" title="Measured from ${esc(INFL.why)}. Confidence: ${esc(INFL.confidence)}.">Market drift: about ${(INFL.perDay * 100).toFixed(2)}% a day (${(INFL.perMonth * 100).toFixed(0)}% a month), ${esc(INFL.confidence)} confidence. An item only really gains if it beats this.</p>` : "") + `<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => `<button type="button" class="seg__btn${state.histBy === k ? " is-active" : ""}" data-by="${k}" aria-pressed="${state.histBy === k}">${l}</button>`).join("")}</div>
-    <div class="seg seg--wrap" role="group" aria-label="Period">${RANGES.map(([k, l]) => `<button type="button" class="seg__btn${state.histRange === k ? " is-active" : ""}" data-range="${k}" aria-pressed="${state.histRange === k}">${l}</button>`).join("")}</div>`;
+  const segBtn = (attr, k, l, on) => html`<button type="button" class=${`seg__btn${on ? " is-active" : ""}`} data-by=${attr === "by" ? k : nothing} data-range=${attr === "range" ? k : nothing} aria-pressed=${String(on)}>${l}</button>`;
+  fresh(html`${INFL ? html`<p class="small muted" title=${`Measured from ${INFL.why}. Confidence: ${INFL.confidence}.`}>Market drift: about ${(INFL.perDay * 100).toFixed(2)}% a day (${(INFL.perMonth * 100).toFixed(0)}% a month), ${INFL.confidence} confidence. An item only really gains if it beats this.</p>` : ""}<div class="seg" role="group" aria-label="Show by">${[["total", "Total"], ["crate", "Per crate"], ["items", "Per item"]].map(([k, l]) => segBtn("by", k, l, state.histBy === k))}</div>
+    <div class="seg seg--wrap" role="group" aria-label="Period">${RANGES.map(([k, l]) => segBtn("range", k, l, state.histRange === k))}</div>`, $("hist-controls"));
   const pick = state.histBy === "total" ? null : (key) => { if (state.histBy === "crate") { state.histOff = state.histOff || new Set(); state.histOff.has(key) ? state.histOff.delete(key) : state.histOff.add(key); } else state.histSel = String(state.histSel) === key ? null : key; renderHistory(); };
   renderSeriesChart($("chart"), series, { dense: true, thin: true, onSeriesClick: pick, off: state.histBy === "crate" ? (state.histOff || new Set()) : null, focus: state.histBy === "items" ? state.histSel : null, xMin: since, xMax: Date.now(), unit: moneyMode ? cur() : "meso", digits: moneyMode ? 2 : 0, dots: state.histBy === "items" ? true : undefined, empty: moneyMode ? "Set a money rate on your imports to see this." : "No prices in this period yet. Import a CSV, or let the extension capture prices while you browse." });
   const sel = state.histBy === "items" && state.histSel != null ? series.find((x) => String(x.key) === String(state.histSel)) : null;
-  if (sel) $("chart").insertAdjacentHTML("beforeend", pointsTable(sel, { format: meso, valueHeader: "Price", noteHeader: "Against what you paid" }));
+  // the points table sits after the chart in the same host (the chart redraws only its own part): one table at a time
+  $("chart").querySelector(":scope > .pts-box")?.remove();
+  if (sel) { const box = document.createElement("div"); box.className = "pts-box"; $("chart").append(box); render(pointsTable(sel, { format: meso, valueHeader: "Price", noteHeader: "Against what you paid" }), box); }
   drawPurchases();
-  $("imports").innerHTML = state.snapshots.length
-    ? `<div class="table-wrap"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
-      ${[...state.snapshots].reverse().map((s) => `<tr><td>${esc(when(s.taken_at))}</td><td class="num">${s.items.length}</td>
-        <td class="num">${s.rates?.USD ? `$${esc(per1k(s.rates.USD).toPrecision(4))}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${esc(per1k(s.rates.EUR).toPrecision(4))}` : "—"}</td>
-        <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate="${esc(s.taken_at)}" title="Set this import's money rates">Rates</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-del-import="${esc(s.taken_at)}" title="Delete this import (asks first)">Delete</button></td></tr>`).join("")}
+  fresh(state.snapshots.length
+    ? html`<div class="table-wrap"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
+      ${[...state.snapshots].reverse().map((s) => html`<tr><td>${when(s.taken_at)}</td><td class="num">${s.items.length}</td>
+        <td class="num">${s.rates?.USD ? `$${per1k(s.rates.USD).toPrecision(4)}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${per1k(s.rates.EUR).toPrecision(4)}` : "—"}</td>
+        <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate=${s.taken_at} title="Set this import's money rates">Rates</button>
+        <button class="btn btn--ghost btn--sm" type="button" data-del-import=${s.taken_at} title="Delete this import (asks first)">Delete</button></td></tr>`)}
       </tbody></table></div>`
-    : `<p class="empty">No imports yet.</p>`;
+    : html`<p class="empty">No imports yet.</p>`, $("imports"));
 }
 
 // ---------- profiles ----------
@@ -703,23 +709,23 @@ async function profileDialog({ create = !state.profile } = {}) {
     title: create ? "Make your profile" : "Your profile",
     ok: create ? "Create" : "Save",
     cancel: create && !state.profiles.length ? "Later" : "Close",
-    html: `<div class="stack profile-form">
-      ${others.length ? `<div><p class="small muted">Switch to</p><div class="profile-list">${others.map((x) => `<button type="button" class="profile-chip" data-switch="${esc(x.id)}"><span class="avatar">${avatarHtml(x, 32)}</span>${esc(x.name)}</button>`).join("")}
-        ${create ? "" : `<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}</div></div>`
-        : create ? "" : `<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}
+    html: html`<div class="stack profile-form">
+      ${others.length ? html`<div><p class="small muted">Switch to</p><div class="profile-list">${others.map((x) => html`<button type="button" class="profile-chip" data-switch=${x.id}><span class="avatar">${avatarView(x, 32)}</span>${x.name}</button>`)}
+        ${create ? "" : html`<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}</div></div>`
+        : create ? "" : html`<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}
       <div class="profile-edit">
-        <label class="avatar avatar--big" title="Upload a picture of your character">${p ? avatarHtml(p, 96) : "<span class='avatar__letter'>+</span>"}
+        <label class="avatar avatar--big" title="Upload a picture of your character">${p ? avatarView(p, 96) : html`<span class="avatar__letter">+</span>`}
           <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
         <div class="stack">
-          <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value="${esc(p?.name || "")}" maxlength="24" placeholder="e.g. Skid" required></label>
+          <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value=${p?.name || ""} maxlength="24" placeholder="e.g. Skid" required></label>
           <div class="add-form__row">
-            <label class="field"><span class="field__label">Real name <span class="muted">(optional)</span></span><input class="input" name="real_name" value="${esc(p?.real_name || "")}" maxlength="24"></label>
-            <label class="field"><span class="field__label">Discord <span class="muted">(optional)</span></span><input class="input" name="discord" value="${esc(p?.discord || "")}" maxlength="40" placeholder="name.abc"></label>
+            <label class="field"><span class="field__label">Real name <span class="muted">(optional)</span></span><input class="input" name="real_name" value=${p?.real_name || ""} maxlength="24"></label>
+            <label class="field"><span class="field__label">Discord <span class="muted">(optional)</span></span><input class="input" name="discord" value=${p?.discord || ""} maxlength="40" placeholder="name.abc"></label>
           </div>
         </div>
       </div>
       <p class="small muted">Picture: make and export your character on <a href="https://henesys.store/" target="_blank" rel="noopener">henesys.store</a>, then click the circle to upload the PNG (or any avatar, up to 1.5 MB). Each profile keeps its own inventory and settings.</p>
-      ${p ? `<button type="button" class="btn btn--ghost btn--sm profile-del" data-delete>Remove this profile</button>` : ""}
+      ${p ? html`<button type="button" class="btn btn--ghost btn--sm profile-del" data-delete>Remove this profile</button>` : ""}
     </div>`,
   });
   const d = document.querySelector("dialog.ask");
@@ -735,7 +741,7 @@ async function profileDialog({ create = !state.profile } = {}) {
     try { picked = await trimImage(f, { pad: 2, max: 384 }); } catch (err) { toast(err.message, { tone: "bad" }); return; }
     const label = e.target.closest("label");
     label.querySelector(".avatar__img, .avatar__letter")?.remove();
-    label.insertAdjacentHTML("afterbegin", `<img class="avatar__img" src="${picked}" alt="">`);
+    const img = document.createElement("img"); img.className = "avatar__img"; img.src = picked; img.alt = ""; label.prepend(img);
   }, { signal: ac.signal });
   d.addEventListener("click", async (e) => {
     const sw = e.target.closest("[data-switch]");
@@ -773,22 +779,22 @@ async function switchProfile(id) {
 async function renderRanking() {
   const host = $("ranking");
   let players;
-  try { players = (await api("/api/ranking")).players; } catch (e) { host.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+  try { players = (await api("/api/ranking")).players; } catch (e) { fresh(html`<p class="empty">${e.message}</p>`, host); return; }
   const per = state.rankPeriod;
   const rows = players.map((pl) => ({ pl, perf: performance(pl.holdings, market(), per), items: pl.holdings.reduce((s, h) => s + (Number(h.qty) || 0), 0) }));
   const board = (title, tip, get, fmt) => {
     const list = rows.filter((r) => get(r) != null).sort((a, b) => get(b) - get(a));
-    return `<div class="rank-board"><h3 class="rank-board__title" title="${esc(tip)}">${esc(title)}</h3>
-      ${list.length ? `<ol class="rank-list rank-list--card">${list.map((r, i) => `<li class="rank-item ${r.pl.id === state.profile ? "is-me" : ""}">
-        <span class="rank-pos rank-pos--${i + 1}">${i + 1}</span><span class="avatar">${avatarHtml(r.pl, 144)}</span>
-        <span class="rank-who"><span class="strong">${esc(r.pl.name)}</span>${r.pl.discord ? `<span class="small muted">@${esc(r.pl.discord)}</span>` : ""}</span>
-        <span class="rank-val">${fmt(r)}</span></li>`).join("")}</ol>` : `<p class="small muted">No data for this period yet.${per !== "total" ? " It needs an import from that long ago." : ""}</p>`}</div>`;
+    return html`<div class="rank-board"><h3 class="rank-board__title" title=${tip}>${title}</h3>
+      ${list.length ? html`<ol class="rank-list rank-list--card">${list.map((r, i) => html`<li class=${`rank-item ${r.pl.id === state.profile ? "is-me" : ""}`}>
+        <span class=${`rank-pos rank-pos--${i + 1}`}>${i + 1}</span><span class="avatar">${avatarView(r.pl, 144)}</span>
+        <span class="rank-who"><span class="strong">${r.pl.name}</span>${r.pl.discord ? html`<span class="small muted">@${r.pl.discord}</span>` : ""}</span>
+        <span class="rank-val">${fmt(r)}</span></li>`)}</ol>` : html`<p class="small muted">No data for this period yet.${per !== "total" ? " It needs an import from that long ago." : ""}</p>`}</div>`;
   };
-  host.innerHTML = [
-    board("Most % gain", "Change as a share of the starting worth (Total: of what was paid)", (r) => r.perf.pct, (r) => `<span class="${tone(r.perf.pct)}">${esc(pct(r.perf.pct))}</span>`),
-    board("Most meso gain", "Change in meso", (r) => r.perf.change, (r) => `<span class="${tone(r.perf.change)}">${esc(signed(r.perf.change, meso))}</span>`),
-    board("Biggest inventory", "Worth now in meso", (r) => r.perf.value, (r) => `${esc(meso(r.perf.value))}<span class="small muted"> · ${r.items} items</span>`),
-  ].join("");
+  fresh([
+    board("Most % gain", "Change as a share of the starting worth (Total: of what was paid)", (r) => r.perf.pct, (r) => html`<span class=${tone(r.perf.pct)}>${pct(r.perf.pct)}</span>`),
+    board("Most meso gain", "Change in meso", (r) => r.perf.change, (r) => html`<span class=${tone(r.perf.change)}>${signed(r.perf.change, meso)}</span>`),
+    board("Biggest inventory", "Worth now in meso", (r) => r.perf.value, (r) => html`${meso(r.perf.value)}<span class="small muted"> · ${r.items} items</span>`),
+  ], host);
 }
 
 // ---------- money rates ----------
@@ -802,9 +808,9 @@ async function rateDialog(taken_at, { title = "Money rate", isImport = false } =
     ok: "Save",
     cancel: isImport ? "Skip" : "Cancel",
     text: "What do 1,000 meso sell for right now? Leave a box empty if you don't know. You can change it later under History.",
-    html: `<div class="add-form__row">
-      <label class="field"><span class="field__label">$ per 1K meso</span><input class="input" name="usd" inputmode="decimal" value="${esc(v(snap?.rates?.USD || last?.rate))}" placeholder="e.g. 0.0285"></label>
-      <label class="field"><span class="field__label">€ per 1K meso</span><input class="input" name="eur" inputmode="decimal" value="${esc(v(snap?.rates?.EUR || lastE?.rate))}" placeholder="e.g. 0.02656942"></label></div>`,
+    html: html`<div class="add-form__row">
+      <label class="field"><span class="field__label">$ per 1K meso</span><input class="input" name="usd" inputmode="decimal" value=${v(snap?.rates?.USD || last?.rate)} placeholder="e.g. 0.0285"></label>
+      <label class="field"><span class="field__label">€ per 1K meso</span><input class="input" name="eur" inputmode="decimal" value=${v(snap?.rates?.EUR || lastE?.rate)} placeholder="e.g. 0.02656942"></label></div>`,
     note: "Use the price sellers ask for 1,000 meso (G2G and similar). It values what you paid and what your items are worth in real money, so you can see whether meso inflation ate a gain.",
   });
   if (!ok) return null;
