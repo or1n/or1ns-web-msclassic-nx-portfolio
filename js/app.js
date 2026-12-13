@@ -189,7 +189,7 @@ async function load(profileId = null) {
 function mountCapture() {
   const host = $("inv-capture"); if (!host || host.dataset.on) return; host.dataset.on = "1";
   window.__invCapture = mountInvCapture(host, {
-    items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?site_category=Cash&limit=20000"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
+    items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?site_category=Cash&limit=20000&fields=name,site_category,site_sub,icon_url"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
     priceOn: (n, d) => priceOn(market(), n, d), dateForPrice: (n, p) => dateForPrice(market(), n, p),
     onAdd: ({ name, qty, price, date }) => change(`add ${qty} ${name} from the game`, () => {
       const paid = parseMeso(price || ""), day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
