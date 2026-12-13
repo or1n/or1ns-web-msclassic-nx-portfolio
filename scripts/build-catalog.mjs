@@ -37,7 +37,7 @@ const CRATES = [
   { id: "mfc-dec2", name: "Mystery Fashion Crate", label: "Dec 2", post: 48936, section: "Mystery Fashion Crate Update", rates: 46331, ratesCache: "46331-2026-12-02", csvIcon: "cash-05222000" },
 ];
 
-// Crate items meso.watch has no listing for yet: item id on maplestory.io (GMS v250), whose icon API is the fallback.
+// Crate items meso.watch has no listing for yet: their game item ids; the icon is fetched as a fallback until the game client icons are used.
 const MSIO = (id) => `https://maplestory.io/api/GMS/250/item/${id}/icon`;
 const ICON_IDS = {
   "Angora Mustang": 1041134, "Frog Claw": 1702085, "Navy Blue Au Luxe": 1051148,
@@ -222,8 +222,7 @@ async function main() {
       built_at: new Date().toISOString(),
       sources: [
         { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", use: "crate contents, dates, NX prices and official rates" },
-        { name: "meso.watch", url: "https://meso.watch/", use: `item icons, NX prices and crate rates Nexon no longer publishes (${csvFile})` },
-        { name: "maplestory.io", url: "https://maplestory.io/", use: "icons of crate items meso.watch does not list yet" },
+        { name: "meso.watch", url: "https://meso.watch/", use: `NX prices and crate rates Nexon no longer publishes (${csvFile})` },
       ],
       note: "Nexon updates one rate post for the current Mystery Fashion Crate, so the Grand Launch and Nov 4 editions show meso.watch's rates.",
       unmatched,

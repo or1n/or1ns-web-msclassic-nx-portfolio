@@ -56,7 +56,7 @@ const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-
 const iconImg = (item) => (item?.icon
   ? html`<img class="pixel-icon item-icon" src=${item.icon} alt="" loading="lazy">`
   : html`<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
-/** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img, via maplestory.io), kept locally. */
+/** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img), kept locally. */
 const SHOP = html`<img loading="lazy" decoding="async" class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 const crateIcon = (c, size = 28) => (c
@@ -1147,10 +1147,9 @@ function mountSource() {
       { name: "cozy.markets", url: "https://cozy.markets/items?sort=level&cat=Cash", used: "usual prices of every Cash item, read by the Chrome extension", ageFrom: "cozy" },
       { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", used: "crate contents, dates, NX prices and official rates" },
       { name: "MesoWatch", url: "https://meso.watch/", used: "Cash Shop CSV export (you import it)" },
-      { name: "MSClassic Fashion", url: "https://msclassicfashion.com/en", used: "fashion studio, outfit gallery, crate overview" },
       { ...GAME_SOURCE, used: "Cash item names and icons. " + GAME_SOURCE.used },
     ],
-    note: "Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Money values use the rates you enter and are estimates.",
+    note: "MapleStory and all its art, sprites, icons and game data are by Nexon (originally Wizet). Not affiliated with Nexon. Money values use the rates you enter and are estimates.",
   } });
   try {
     await load();
