@@ -2,7 +2,7 @@
 import { initTheme, initTabs, initPanels } from "/shared/js/ui.mjs";
 import { initShell } from "/shared/js/shell.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
-import { hubPriceList, hub } from "/shared/js/hub.mjs";
+import { hubPriceList, hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 import { nxPer1k } from "/shared/js/bento.mjs";
 import { loadForecast, forecastView, forecastSortValue, FORECAST_TITLE } from "/shared/js/forecast.mjs";
 import { trimImage } from "/shared/js/image.mjs";
@@ -167,12 +167,24 @@ async function loadHubHistory() {
     marketMemo = null; renderAll();
   } catch { /* hub off: only your imports are used */ }
 }
+/** Cash item names and icons from the game client (hub game items, cash only): the client's spelling and its icon, matched by name. */
+async function withGameCash(catalog) {
+  catalog.gameApplied = true;
+  let game; try { game = await hubGameItems({ cash: 1, full: 0 }); } catch { return; }
+  const byName = new Map(game.filter((g) => g.name).map((g) => [String(g.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), g]));
+  let n = 0;
+  for (const it of catalog.items || []) {
+    const g = byName.get(String(it.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()); if (!g) continue;
+    it.game_id = g.game_id; it.game_name = g.name; if (g.icon) { it.icon = hubUrl(g.icon); n++; }
+  }
+  if (n) { marketMemo = null; renderAll(); }
+}
 async function load(profileId = null) {
   const [catalog, s] = await Promise.all([
     state.catalog || fetch("data/catalog.json").then((r) => r.json()),
     api(`/api/state${profileId ? `?profile=${encodeURIComponent(profileId)}` : ""}`),
   ]);
-  state.catalog = catalog; queueMicrotask(mountCapture);
+  state.catalog = catalog; queueMicrotask(mountCapture); if (!catalog.gameApplied) withGameCash(catalog);
   state.snapshots = s.snapshots;
   state.profiles = s.profiles || [];
   state.profile = s.profile;
@@ -1136,6 +1148,7 @@ function mountSource() {
       { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", used: "crate contents, dates, NX prices and official rates" },
       { name: "MesoWatch", url: "https://meso.watch/", used: "Cash Shop CSV export (you import it)" },
       { name: "MSClassic Fashion", url: "https://msclassicfashion.com/en", used: "fashion studio, outfit gallery, crate overview" },
+      { ...GAME_SOURCE, used: "Cash item names and icons. " + GAME_SOURCE.used },
     ],
     note: "Not affiliated with Nexon. MapleStory is a trademark of Nexon Corporation. Money values use the rates you enter and are estimates.",
   } });
