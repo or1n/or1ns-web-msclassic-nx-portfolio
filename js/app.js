@@ -14,6 +14,7 @@ import { treeTableView } from "/shared/js/tree-table.mjs";
 import { html, render, fresh, nothing } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
+import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { readCashCsv } from "./csv.js";
@@ -349,7 +350,7 @@ function renderPortfolio() {
     fresh(html`<div class="empty-state"><p class="strong">Your inventory is empty.</p><p class="small muted">Drag a cash item from the list below onto this window, or press + on its row.</p></div>`, host);
     return;
   }
-  if (!rows.length) { fresh(html`<p class="empty">Nothing matches “${state.pfFilter}”.</p>`, host); return; }
+  if (!rows.length) { fresh(emptyState({ kind: "filtered", what: "items", hint: `Filter: “${state.pfFilter}”` }), host); return; }
   const mode = prefs().view;
   state.group = mode === "crate";
   document.querySelectorAll(".win-tab[data-mode]").forEach((x) => { const on = x.dataset.mode === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", String(on)); });
@@ -543,7 +544,7 @@ function renderMarket() {
       ${extra(ins(r.i.name), r.i.name)}</tr>`);
   fresh(rows.length
     ? html`<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
-    : html`<p class="empty">No items match.</p>`, $("mk-table"));
+    : emptyState({ kind: "filtered", what: "items" }), $("mk-table"));
 }
 
 /** Crate filter as a row of crate icons: All, each crate, Cash Shop. */
@@ -656,7 +657,7 @@ function drawPurchases() {
     ? html`<div class="table-wrap"><table class="sort-table"><thead><tr>${cols.map(th)}</tr></thead><tbody>
       ${ph.map((r) => html`<tr><td><b>${r.name}</b></td><td class="num">${r.qty}</td><td>${r.bought || "—"}${r.days != null ? html` <span class="small muted">${r.days} d</span>` : ""}</td><td class="num is-meso">${r.paid == null ? "—" : meso(r.paid)}</td><td class="num is-meso">${r.now == null ? "—" : meso(r.now)}</td><td class=${`num ${tone(r.pl)}`}>${signed(r.pl, meso)}</td><td class=${`num ${tone(r.pct)}`}>${pct(r.pct)}</td><td class=${`num ${tone(r.day)}`}>${pct(r.day)}</td><td class=${`num ${tone(r.week)}`}>${pct(r.week)}</td><td class=${`num ${tone(r.month)}`}>${pct(r.month)}</td></tr>`)}
       </tbody></table></div>`
-    : html`<p class="empty">No purchases yet.</p>`, $("purchases"));
+    : emptyState({ kind: "none", what: "purchases" }), $("purchases"));
 }
 document.addEventListener("click", (e) => { const by = e.target.closest?.("[data-by]"), rg = e.target.closest?.("[data-range]"); if (by) { state.histBy = by.dataset.by; renderHistory(); return; } if (rg) { state.histRange = rg.dataset.range; renderHistory(); return; } const b = e.target.closest?.("[data-ph]"); if (!b) return; const k = b.dataset.ph; phSort.dir = phSort.key === k ? -phSort.dir : (k === "name" || k === "bought" ? 1 : -1); phSort.key = k; drawPurchases(); });
 
@@ -707,7 +708,7 @@ function renderHistory() {
         <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate=${s.taken_at} title="Set this import's money rates">Rates</button>
         <button class="btn btn--ghost btn--sm" type="button" data-del-import=${s.taken_at} title="Delete this import (asks first)">Delete</button></td></tr>`)}
       </tbody></table></div>`
-    : html`<p class="empty">No imports yet.</p>`, $("imports"));
+    : emptyState({ kind: "none", what: "imports", hint: "Export the Cash Shop list on meso.watch and press Import CSV." }), $("imports"));
 }
 
 // ---------- profiles ----------
@@ -790,7 +791,7 @@ async function switchProfile(id) {
 async function renderRanking() {
   const host = $("ranking");
   let players;
-  try { players = (await api("/api/ranking")).players; } catch (e) { fresh(html`<p class="empty">${e.message}</p>`, host); return; }
+  try { players = (await api("/api/ranking")).players; } catch (e) { fresh(errorBanner({ message: e.message }), host); return; }
   const per = state.rankPeriod;
   const rows = players.map((pl) => ({ pl, perf: performance(pl.holdings, market(), per), items: pl.holdings.reduce((s, h) => s + (Number(h.qty) || 0), 0) }));
   const board = (title, tip, get, fmt) => {
