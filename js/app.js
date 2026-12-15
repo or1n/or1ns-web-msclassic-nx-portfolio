@@ -24,6 +24,7 @@ import {
 } from "./core.js";
 import { mountInvCapture } from "./inv-capture.js?v=11";
 
+/** @param {string} id @returns {any} */
 const $ = (id) => document.getElementById(id);
 const HEAD = { "Content-Type": "application/json", "x-cash-app": "1" };
 const BASE = location.pathname.startsWith("/nx-portfolio/") ? "/nx-portfolio" : "";   // opened through the hub (127.0.0.1:8770/nx-portfolio/) or on its own port
@@ -201,7 +202,7 @@ async function load(profileId = null) {
 // Read the in-game Cash Inventory (js/inv-capture.js): adds what the game shows and the portfolio misses
 function mountCapture() {
   const host = $("inv-capture"); if (!host || host.dataset.on) return; host.dataset.on = "1";
-  window.__invCapture = mountInvCapture(host, {
+  /** @type {any} */ (window).__invCapture = mountInvCapture(host, {
     items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?site_category=Cash&limit=20000&fields=name,site_category,site_sub,icon_url"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
     priceOn: (n, d) => priceOn(market(), n, d), dateForPrice: (n, p) => dateForPrice(market(), n, p),
     onAdd: ({ name, qty, price, date }) => change(`add ${qty} ${name} from the game`, () => {
@@ -235,7 +236,7 @@ function renderInfo() {
   $("rate-btn").hidden = !last;
   // real money on or off: the numbers stay, only hidden
   document.body.classList.toggle("no-money", !showMoney());
-  document.querySelectorAll(".cur-btn").forEach((x) => { const on = showMoney() ? x.dataset.cur === cur() : x.dataset.cur === "off"; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+  document.querySelectorAll(".cur-btn").forEach((x) => { const on = showMoney() ? /** @type {any} */ (x).dataset.cur === cur() : /** @type {any} */ (x).dataset.cur === "off"; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
   const p = me();
   $("profile-name").textContent = p ? p.name : "Make a profile";
   $("profile-sub").textContent = p ? [p.real_name, p.discord ? `@${p.discord}` : ""].filter(Boolean).join(" · ") : "";
@@ -353,7 +354,7 @@ function renderPortfolio() {
   if (!rows.length) { fresh(emptyState({ kind: "filtered", what: "items", hint: `Filter: “${state.pfFilter}”` }), host); return; }
   const mode = prefs().view;
   state.group = mode === "crate";
-  document.querySelectorAll(".win-tab[data-mode]").forEach((x) => { const on = x.dataset.mode === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", String(on)); });
+  document.querySelectorAll(".win-tab[data-mode]").forEach((x) => { const on = /** @type {any} */ (x).dataset.mode === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", String(on)); });
   $("grid-sort").hidden = mode !== "grid";
   $("grid-sort").value = prefs().grid_sort;
   if (mode === "grid") { renderGrid(host, rows); return; }
@@ -447,7 +448,7 @@ async function addDialog(preset = "") {
   });
   const d = document.querySelector("dialog.ask");
   if (!ok) return;
-  const v = (n) => d.querySelector(`[name=${n}]`).value;
+  const v = (n) => /** @type {any} */ (d).querySelector(`[name=${n}]`).value;
   const name = v("name").trim();
   const item = state.catalog.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (!item) { toast(`“${name}” is not in the item list. Pick a name from the suggestions.`, { tone: "warn" }); return; }
@@ -659,7 +660,7 @@ function drawPurchases() {
       </tbody></table></div>`
     : emptyState({ kind: "none", what: "purchases" }), $("purchases"));
 }
-document.addEventListener("click", (e) => { const by = e.target.closest?.("[data-by]"), rg = e.target.closest?.("[data-range]"); if (by) { state.histBy = by.dataset.by; renderHistory(); return; } if (rg) { state.histRange = rg.dataset.range; renderHistory(); return; } const b = e.target.closest?.("[data-ph]"); if (!b) return; const k = b.dataset.ph; phSort.dir = phSort.key === k ? -phSort.dir : (k === "name" || k === "bought" ? 1 : -1); phSort.key = k; drawPurchases(); });
+document.addEventListener("click", (e) => { const by = /** @type {any} */ (e.target).closest?.("[data-by]"), rg = /** @type {any} */ (e.target).closest?.("[data-range]"); if (by) { state.histBy = by.dataset.by; renderHistory(); return; } if (rg) { state.histRange = rg.dataset.range; renderHistory(); return; } const b = /** @type {any} */ (e.target).closest?.("[data-ph]"); if (!b) return; const k = b.dataset.ph; phSort.dir = phSort.key === k ? -phSort.dir : (k === "name" || k === "bought" ? 1 : -1); phSort.key = k; drawPurchases(); });
 
 // ---------- history ----------
 const RANGES = [["all", "Since release"], ["90d", "3 months"], ["60d", "2 months"], ["30d", "1 month"], ["21d", "3 weeks"], ["14d", "2 weeks"], ["7d", "7 days"], ["3d", "3 days"], ["24h", "24 hours"], ["6h", "6 hours"]];
@@ -745,21 +746,21 @@ async function profileDialog({ create = !state.profile } = {}) {
   const ac = new AbortController(); // the dialog element is reused: drop these listeners when it closes
   done.finally(() => ac.abort());
   d.addEventListener("change", async (e) => {
-    if (e.target.name !== "avatar") return;
-    const f = e.target.files[0];
+    if (/** @type {any} */ (e.target).name !== "avatar") return;
+    const f = /** @type {any} */ (e.target).files[0];
     if (!f) return;
     if (f.size > 5e6) { toast("Pick a picture under 5 MB.", { tone: "warn" }); return; }
     // cut away the empty space around the character, so it fills its circle
     try { picked = await trimImage(f, { pad: 2, max: 384 }); } catch (err) { toast(err.message, { tone: "bad" }); return; }
-    const label = e.target.closest("label");
+    const label = /** @type {any} */ (e.target).closest("label");
     label.querySelector(".avatar__img, .avatar__letter")?.remove();
     const img = document.createElement("img"); img.className = "avatar__img"; img.src = picked; img.alt = ""; label.prepend(img);
   }, { signal: ac.signal });
   d.addEventListener("click", async (e) => {
-    const sw = e.target.closest("[data-switch]");
+    const sw = /** @type {any} */ (e.target).closest("[data-switch]");
     if (sw) { d.close(); await switchProfile(sw.dataset.switch); return; }
-    if (e.target.closest("[data-new]")) { d.close(); setTimeout(() => profileDialog({ create: true }), 50); return; }
-    if (e.target.closest("[data-delete]")) {
+    if (/** @type {any} */ (e.target).closest("[data-new]")) { d.close(); setTimeout(() => profileDialog({ create: true }), 50); return; }
+    if (/** @type {any} */ (e.target).closest("[data-delete]")) {
       d.close();
       setTimeout(async () => {
         if (!(await ask({ title: `Remove ${p.name}?`, text: "The profile leaves the list. Its files stay in data/profiles/ (renamed), so it can be brought back by hand.", ok: "Remove", tone: "danger" }))) return;
@@ -769,7 +770,7 @@ async function profileDialog({ create = !state.profile } = {}) {
     }
   }, { signal: ac.signal });
   if (!(await done)) return;
-  const v = (n) => d.querySelector(`[name=${n}]`)?.value.trim() || "";
+  const v = (n) => /** @type {any} */ (d).querySelector(`[name=${n}]`)?.value.trim() || "";
   if (!v("name")) { toast("Enter your in-game name.", { tone: "warn" }); return; }
   try {
     const r = await api("/api/profiles", { action: create ? "create" : "rename", id: p?.id, name: v("name"), real_name: v("real_name"), discord: v("discord") });
@@ -827,7 +828,7 @@ async function rateDialog(taken_at, { title = "Money rate", isImport = false } =
   });
   if (!ok) return null;
   const d = document.querySelector("dialog.ask");
-  const read = (n) => { const x = parseFloat(String(d.querySelector(`[name=${n}]`).value).replace(",", ".").replace(/[^\d.]/g, "")); return x > 0 ? 1000 / x : null; };
+  const read = (n) => { const x = parseFloat(String(/** @type {any} */ (d).querySelector(`[name=${n}]`).value).replace(",", ".").replace(/[^\d.]/g, "")); return x > 0 ? 1000 / x : null; };
   return { USD: read("usd"), EUR: read("eur") };
 }
 
@@ -866,7 +867,7 @@ function addDateFor(name) {
 function syncAddDate() {
   const a = prefs().add_date;
   const mode = /^\d{4}/.test(a) ? "date" : a;
-  document.querySelectorAll(".add-date").forEach((x) => { const on = x.dataset.addDate === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+  document.querySelectorAll(".add-date").forEach((x) => { const on = /** @type {any} */ (x).dataset.addDate === mode; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
   // one control: the Date button shows the chosen date; the picker is kept (invisible) and opens from that button
   const pick = $("add-date-pick"); pick.hidden = false; if (mode === "date") pick.value = a;
   const db = document.querySelector(".add-date[data-add-date=\"date\"]"); if (db) db.textContent = mode === "date" ? "Date · " + a : "Date";
@@ -875,7 +876,7 @@ function syncAddDate() {
 function setView(view) {
   state.view = view;
   // the Ranking tab sits in its own group at the top: keep both groups' highlight in step
-  document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = t.dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
+  document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = /** @type {any} */ (t).dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
   const hb = document.getElementById("history-btn"); if (hb) { hb.textContent = view === "history" ? "Inventory" : "History"; hb.setAttribute("aria-pressed", String(view === "history")); }
   if (view === "ranking") renderRanking();
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
@@ -901,57 +902,57 @@ function bind() {
   initPanels("cash-panels");
 
   $("csv").addEventListener("change", async (e) => {
-    const f = e.target.files[0];
-    e.target.value = "";
+    const f = /** @type {any} */ (e.target).files[0];
+    /** @type {any} */ (e.target).value = "";
     if (f) await importFile(f).catch((err) => toast(`Import failed: ${err.message}`, { tone: "bad" }));
   });
   $("rate-btn").addEventListener("click", () => { const last = state.snapshots[state.snapshots.length - 1]; if (last) setRates(last.taken_at); });
   document.querySelectorAll(".cur-btn").forEach((b) => b.addEventListener("click", () => {
     // "Meso" hides real money (the rates and numbers stay); $ or € shows it in that currency
-    if (b.dataset.cur === "off") setPref({ show_money: false });
+    if (/** @type {any} */ (b).dataset.cur === "off") setPref({ show_money: false });
     else {
       setPref({ show_money: true });
-      state.settings.currency = b.dataset.cur;
+      state.settings.currency = /** @type {any} */ (b).dataset.cur;
       saveSettings().catch(() => {});
     }
     renderAll();
   }));
   document.querySelectorAll(".hist-btn").forEach((b) => b.addEventListener("click", () => {
-    state.hist = b.dataset.hist;
+    state.hist = /** @type {any} */ (b).dataset.hist;
     document.querySelectorAll(".hist-btn").forEach((x) => { x.classList.toggle("is-active", x === b); x.setAttribute("aria-pressed", String(x === b)); });
     renderHistory();
   }));
 
   // portfolio
-  $("pf-search").addEventListener("input", (e) => { state.pfFilter = e.target.value; renderPortfolio(); });
-  document.querySelectorAll(".win-tab[data-mode]").forEach((b) => b.addEventListener("click", () => { setPref({ view: b.dataset.mode }); renderPortfolio(); }));
-  $("grid-sort").addEventListener("change", (e) => { setPref({ grid_sort: e.target.value }); renderPortfolio(); });
+  $("pf-search").addEventListener("input", (e) => { state.pfFilter = /** @type {any} */ (e.target).value; renderPortfolio(); });
+  document.querySelectorAll(".win-tab[data-mode]").forEach((b) => b.addEventListener("click", () => { setPref({ view: /** @type {any} */ (b).dataset.mode }); renderPortfolio(); }));
+  $("grid-sort").addEventListener("change", (e) => { setPref({ grid_sort: /** @type {any} */ (e.target).value }); renderPortfolio(); });
   $("profile-btn").addEventListener("click", () => profileDialog());
   document.querySelectorAll(".add-date").forEach((b) => b.addEventListener("click", () => {
-    const m = b.dataset.addDate;
+    const m = /** @type {any} */ (b).dataset.addDate;
     setPref({ add_date: m === "date" ? ($("add-date-pick").value || today()) : m });
     syncAddDate();
     if (m === "date") $("add-date-pick").showPicker?.();
   }));
-  $("add-date-pick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) { setPref({ add_date: e.target.value }); syncAddDate(); } });
+  $("add-date-pick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(/** @type {any} */ (e.target).value)) { setPref({ add_date: /** @type {any} */ (e.target).value }); syncAddDate(); } });
   initCursor({ theme: "maplestory" });
   bindCursorSize(document.getElementById("cursor-size"), document.getElementById("cursor-size-out"));
   $("rank-tab").addEventListener("click", () => setView("ranking"));
   document.querySelectorAll(".win-tab[data-period]").forEach((b) => b.addEventListener("click", () => {
-    state.rankPeriod = b.dataset.period;
+    state.rankPeriod = /** @type {any} */ (b).dataset.period;
     document.querySelectorAll(".win-tab[data-period]").forEach((x) => x.classList.toggle("is-active", x === b));
     renderRanking();
   }));
   // amount: − and + buttons, and the mouse wheel over the box (saved once you stop scrolling)
   let wheelTimer = null;
   $("pf-table").addEventListener("click", (e) => {
-    const s = e.target.closest("[data-step]");
+    const s = /** @type {any} */ (e.target).closest("[data-step]");
     if (!s) return;
     const box = s.closest(".stepper"), input = box.querySelector("input");
     setHolding(box.dataset.id, "qty", Math.max(0, (Number(input.value) || 0) + Number(s.dataset.step)));
   });
   $("pf-table").addEventListener("wheel", (e) => {
-    const box = e.target.closest(".stepper");
+    const box = /** @type {any} */ (e.target).closest(".stepper");
     if (!box) return;
     e.preventDefault();
     const input = box.querySelector("input");
@@ -970,10 +971,10 @@ function bind() {
   history.bindButtons($("undo-btn"), $("redo-btn"));
   history.bindKeys();
   // item names open their price history, wherever they are
-  document.addEventListener("click", (e) => { const b = e.target.closest("[data-info]"); if (b) { e.preventDefault(); itemInfo(b.dataset.info); } });
+  document.addEventListener("click", (e) => { const b = /** @type {any} */ (e.target).closest("[data-info]"); if (b) { e.preventDefault(); itemInfo(b.dataset.info); } });
   const pf = $("pf-table");
   pf.addEventListener("click", async (e) => {
-    const s = e.target.closest("[data-sort]");
+    const s = /** @type {any} */ (e.target).closest("[data-sort]");
     if (s) {
       const k = s.dataset.sort;
       if (k === "order" || k === "actions") return;
@@ -984,12 +985,12 @@ function bind() {
       renderPortfolio();
       return;
     }
-    const t = e.target.closest("[data-toggle-node]");
+    const t = /** @type {any} */ (e.target).closest("[data-toggle-node]");
     if (t) { const id = t.dataset.toggleNode; state.open.has(id) ? state.open.delete(id) : state.open.add(id); renderPortfolio(); return; }
-    const rm = e.target.closest("[data-remove]");
+    const rm = /** @type {any} */ (e.target).closest("[data-remove]");
     if (rm) removeHolding(rm.dataset.remove);
   });
-  pf.addEventListener("change", (e) => { const i = e.target.closest("[data-edit]"); if (i) setHolding(i.dataset.id, i.dataset.edit, i.value); });
+  pf.addEventListener("change", (e) => { const i = /** @type {any} */ (e.target).closest("[data-edit]"); if (i) setHolding(i.dataset.id, i.dataset.edit, i.value); });
   initReorder(pf, {
     row: "tr.tt-row--item", key: "key", enabled: () => !state.sort.column,
     onMove: (id, beforeId) => {
@@ -1003,16 +1004,16 @@ function bind() {
 
   // cash items and crates: + buttons (Shift+click for the full form), drag onto Inventory
   for (const host of [$("mk-table"), $("crate-panels")]) {
-    host.addEventListener("click", (e) => { const a = e.target.closest("[data-add]"); if (a) { e.preventDefault(); e.shiftKey ? addDialog(a.dataset.add) : quickAdd(a.dataset.add); } });
+    host.addEventListener("click", (e) => { const a = /** @type {any} */ (e.target).closest("[data-add]"); if (a) { e.preventDefault(); e.shiftKey ? addDialog(a.dataset.add) : quickAdd(a.dataset.add); } });
     host.addEventListener("dragstart", (e) => {
-      const tr = e.target.closest("tr[data-item]");
+      const tr = /** @type {any} */ (e.target).closest("tr[data-item]");
       if (!tr) return;
       e.dataTransfer.setData(ITEM_TYPE, tr.dataset.item);
       e.dataTransfer.setData("text/plain", tr.dataset.item);
       e.dataTransfer.effectAllowed = "copy";
       tr.classList.add("is-dragging");
     });
-    host.addEventListener("dragend", (e) => e.target.closest?.("tr")?.classList.remove("is-dragging"));
+    host.addEventListener("dragend", (e) => /** @type {any} */ (e.target).closest?.("tr")?.classList.remove("is-dragging"));
   }
   // the whole Inventory window takes drops, and so does its tab (from Crates)
   initDropZone($("drop"), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
@@ -1022,7 +1023,7 @@ function bind() {
     try { await navigator.clipboard.writeText(names.join("\n")); flash(e.currentTarget, `Copied ${names.length}`); }
     catch { toast("The browser did not allow copying.", { tone: "warn" }); }
   });
-  $("mk-search").addEventListener("input", (e) => { state.mkFilter = e.target.value; renderMarket(); });
+  $("mk-search").addEventListener("input", (e) => { state.mkFilter = /** @type {any} */ (e.target).value; renderMarket(); });
   $("mk-search").addEventListener("keydown", (e) => {
     // Enter adds the first match
     if (e.key !== "Enter") return;
@@ -1030,36 +1031,36 @@ function bind() {
     if (first) { e.preventDefault(); quickAdd(first.dataset.item); }
   });
   $("mk-crate").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-crate]");
+    const b = /** @type {any} */ (e.target).closest("[data-crate]");
     if (!b) return;
     state.mkCrate = state.mkCrate === b.dataset.crate ? "all" : b.dataset.crate;
     renderCrateFilter();
     renderMarket();
   });
   $("mk-table").addEventListener("click", (e) => {
-    const s = e.target.closest("[data-mksort]");
+    const s = /** @type {any} */ (e.target).closest("[data-mksort]");
     if (!s) return;
     const k = s.dataset.mksort;
     state.mkSort = state.mkSort.column === k ? { column: k, dir: -state.mkSort.dir } : { column: k, dir: k === "name" || k === "crate" ? 1 : -1 };
     renderMarket();
   });
   $("crate-table").addEventListener("click", (e) => {
-    const s = e.target.closest("[data-crsort]");
+    const s = /** @type {any} */ (e.target).closest("[data-crsort]");
     if (s) {
       const k = s.dataset.crsort;
       state.crateSort = state.crateSort.column === k ? { column: k, dir: -state.crateSort.dir } : { column: k, dir: k === "name" ? 1 : -1 };
       renderCrates();
       return;
     }
-    const a = e.target.closest('a[href^="#crate-"]');
+    const a = /** @type {any} */ (e.target).closest('a[href^="#crate-"]');
     if (a) { const d = document.querySelector(a.getAttribute("href")); if (d) { d.open = true; } }
   });
 
   // history
   $("imports").addEventListener("click", async (e) => {
-    const r = e.target.closest("[data-rate]");
+    const r = /** @type {any} */ (e.target).closest("[data-rate]");
     if (r) return setRates(r.dataset.rate);
-    const d = e.target.closest("[data-del-import]");
+    const d = /** @type {any} */ (e.target).closest("[data-del-import]");
     if (d) {
       if (!(await ask({ title: "Delete this import?", text: `The prices and money rate of ${when(d.dataset.delImport)} are removed. Your portfolio stays.`, ok: "Delete import", tone: "danger" }))) return;
       await api("/api/delete-import", { taken_at: d.dataset.delImport });
@@ -1156,7 +1157,7 @@ function mountSource() {
     await load();
     await pullFromHub(false);
     mountSource();
-    document.querySelectorAll(".cur-btn").forEach((x) => { const on = x.dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
+    document.querySelectorAll(".cur-btn").forEach((x) => { const on = /** @type {any} */ (x).dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
     renderCrateFilter();
     renderAll();
     if (!state.profile) profileDialog({ create: true });

@@ -229,22 +229,22 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   }
   // amount or moment: fill one, the other follows from the market history; both filled are kept as they are
   host.addEventListener("change", (e) => {
-    const p = e.target.dataset.icPrice, d = e.target.dataset.icDate, name = p || d; if (!name) return;
+    const p = /** @type {any} */ (e.target).dataset.icPrice, d = /** @type {any} */ (e.target).dataset.icDate, name = p || d; if (!name) return;
     const pr = host.querySelector(`[data-ic-price="${CSS.escape(name)}"]`), dt = host.querySelector(`[data-ic-date="${CSS.escape(name)}"]`);
     if (p && pr.value && !dt.value) { const v = dateForPrice(name, pr.value); if (v) dt.value = v; }
     if (d && dt.value && !pr.value) { const v = priceOn(name, dt.value); if (v) pr.value = Math.round(v).toLocaleString("en-US"); }
   });
   host.addEventListener("click", async (e) => {
-    const t = e.target.closest("[data-ic-teach]");
+    const t = /** @type {any} */ (e.target).closest("[data-ic-teach]");
     if (t) { const k = Number(t.dataset.icTeach), c = renderResult.todo?.[k], name = t.dataset.name || host.querySelector(`[data-ic-teachname="${k}"]`)?.value?.trim(); if (c && name) teach(c, name); return; }
-    const a = e.target.closest("[data-ic-add]"); if (a) { const n = a.dataset.icAdd; onAdd({ name: n, qty: Number(a.dataset.n), price: host.querySelector(`[data-ic-price="${CSS.escape(n)}"]`).value, date: host.querySelector(`[data-ic-date="${CSS.escape(n)}"]`).value }); renderResult(); return; }
-    const k = e.target.closest("[data-ic]")?.dataset.ic;
+    const a = /** @type {any} */ (e.target).closest("[data-ic-add]"); if (a) { const n = a.dataset.icAdd; onAdd({ name: n, qty: Number(a.dataset.n), price: host.querySelector(`[data-ic-price="${CSS.escape(n)}"]`).value, date: host.querySelector(`[data-ic-date="${CSS.escape(n)}"]`).value }); renderResult(); return; }
+    const k = /** @type {any} */ (e.target).closest("[data-ic]")?.dataset.ic;
     if (k === "share") { stop(true); try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, selfBrowserSurface: "exclude" }); } catch (err) { say("Not shared: " + err.message); return; } const v = document.createElement("video"); v.muted = true; v.srcObject = stream; await v.play(); src = v; col = rowCollector(); $("stop").hidden = false; clearInterval(timer); timer = setInterval(tick, 500); stream.getVideoTracks()[0].addEventListener("ended", stop); tick(); }
     if (k === "test") $("file").click();
     if (k === "reset") { box = null; try { localStorage.removeItem(KEY); } catch { /* */ } col = rowCollector(); draw(); say("Drag a box around the 12 item cells."); }
     if (k === "stop") stop();
   });
-  $("file").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; const im = new Image(); im.onload = () => { src = im; tick(); }; im.src = URL.createObjectURL(f); });
+  $("file").addEventListener("change", (e) => { const f = /** @type {any} */ (e.target).files[0]; if (!f) return; const im = new Image(); im.onload = () => { src = im; tick(); }; im.src = URL.createObjectURL(f); });
   // Stop ends the share itself (Chrome's "sharing this window" bar goes away): every track is stopped and the video lets go of it
   function stop(quiet = false) { clearInterval(timer); timer = null; stream?.getTracks().forEach((t) => t.stop()); if (src?.srcObject) { src.pause(); src.srcObject = null; src = null; } stream = null; $("stop").hidden = true; lp.hidden = true; if (!quiet) say(`Stopped sharing. ${col.rows.length} rows read.`); }
   return { load: (img) => { src = img; return tick(); }, setBox: (b) => { box = b; col = rowCollector(); }, collector: () => col };
