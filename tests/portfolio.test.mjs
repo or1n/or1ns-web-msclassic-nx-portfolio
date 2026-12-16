@@ -26,7 +26,9 @@ assert.equal(rows.find((r) => r.item === "Orange Mushroom Hat").on_sale, false);
 assert.throws(() => readCashCsv('"Name","Price"\n"a","1"'), /Cash Shop export/);
 
 // Catalog: crates from Nexon, every crate item and icon local
-assert.equal(catalog.crates.length, 8);
+// the eight crates the catalog was built with stay; newer crates from nexon.com are added by the hub (lib/catalog-crates.mjs)
+for (const id of ["founders", "aurora", "mfc-launch", "halloween", "mfc-nov4", "mfc-nov18", "black-friday", "mfc-dec2"]) assert.ok(catalog.crates.some((c) => c.id === id), id);
+assert.ok(catalog.crates.length >= 8);
 const dec2 = catalog.crates.find((c) => c.id === "mfc-dec2");
 assert.equal(dec2.items.length, 50);
 assert.equal(dec2.items.find((i) => i.name === "Gothic Mini Hat").rate, 2); // Dec 2 rates, not Nov 18's from the same post id
@@ -35,7 +37,7 @@ const nov18 = catalog.crates.find((c) => c.id === "mfc-nov18");
 assert.equal(nov18.price_nx, 3500);
 assert.equal(nov18.items.find((i) => i.name === "Tania Tailored Jacket").rate, 2);
 assert.equal(nov18.items.find((i) => i.name === "Tania Tailored Jacket").rate_source, "nexon");
-assert.ok(catalog.items.filter((i) => i.icon).every((i) => i.icon.startsWith("assets/")), "icons are local files");
+assert.ok(catalog.items.filter((i) => i.icon).every((i) => i.icon.startsWith("assets/") || i.icon.startsWith("/data/icons/game/")), "icons are local files (the app's own, or the hub's game extract)");
 assert.equal(catalog.crates.find((c) => c.id === "aurora").price_unit, "Aurora Stamps");
 
 // Snapshots with money rates
