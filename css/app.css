@@ -125,7 +125,7 @@ body.no-money .money-only { display: none !important; }
 .inv-slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); background: var(--panel-2); font: inherit; color: inherit; }
 .inv-slot img { width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
 .inv-slot:hover, .inv-slot:focus-visible { border-color: var(--accent); outline: none; }
-.inv-slot__qty { position: absolute; right: 5px; bottom: 3px; font: 700 13px/1 system-ui, sans-serif; color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+.inv-slot__qty { position: absolute; right: 5px; bottom: 3px; font: 700 13px/1 system-ui, sans-serif; color: var(--ms-head-ink); text-shadow: -1px -1px 0 var(--ms-bg), 1px -1px 0 var(--ms-bg), -1px 1px 0 var(--ms-bg), 1px 1px 0 var(--ms-bg); }
 .inv-slot__tag { position: absolute; left: 4px; top: 4px; font: 600 11px/1 system-ui, sans-serif; color: var(--muted); }
 .inv-slot__tag.is-up { color: var(--good); }
 .inv-slot__tag.is-down { color: var(--bad); }
