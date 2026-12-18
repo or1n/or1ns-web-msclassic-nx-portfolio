@@ -12,7 +12,7 @@ import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { treeTableView } from "/shared/js/tree-table.mjs";
-import { html, render, fresh, nothing } from "/shared/js/view.mjs";
+import { html, render, fresh, draw, nothing } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel } from "/shared/js/math-logic.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
@@ -94,13 +94,19 @@ const avatarView = (p, size = 28) => {
 /** A money rate is entered and shown per 1,000 meso (e.g. €0.0266); it is kept as meso per 1 unit. */
 const per1k = (mesoPerUnit) => (mesoPerUnit ? 1000 / mesoPerUnit : null);
 const fmtPer1k = (mesoPerUnit, c = cur()) => (mesoPerUnit ? `${CURRENCIES[c]}${per1k(mesoPerUnit).toPrecision(4)} per 1K meso` : "—");
-const saveQuiet = () => savePortfolio().catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
+const saveNow = () => savePortfolio().catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
+// saving is off the critical path: the screen is drawn first, the write follows once the changes pause (and when the tab hides)
+/** @type {ReturnType<typeof setTimeout> | 0} */ let saveTimer = 0;
+const saveQuiet = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; saveNow(); }, 350); };
+const flushSave = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveNow(); } };
+addEventListener("pagehide", flushSave);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
 
 // every change to your inventory can be undone and redone, several steps back and forth
 const history = createHistory({
   limit: 60,
   get: () => state.holdings,
-  set: (v) => { state.holdings = v; saveQuiet(); renderAll(); },
+  set: (v) => { state.holdings = v; saveQuiet(); renderAfterChange(); },
 });
 /** Record, change, save, redraw: the one way the inventory changes. */
 function change(label, fn) {
@@ -109,7 +115,20 @@ function change(label, fn) {
   // the same item, bought for the same price on the same date, is kept as one stack
   state.holdings = mergeStacks(state.holdings);
   saveQuiet();
-  renderAll();
+  renderAfterChange();
+}
+// After an inventory change only the inventory and its totals are redrawn at once; the market table just updates its "You own" cells
+// (a full redraw of ~1000 rows cost most of a second), and the crate and history views follow when the browser is idle.
+/** @type {ReturnType<typeof setTimeout> | 0} */ let lateTimer = 0;
+function renderAfterChange() {
+  if (!state.catalog) return;
+  renderPortfolio();
+  if (state.mkSort.column === "owned" || !patchOwned()) renderMarket();
+  clearTimeout(lateTimer);
+  lateTimer = setTimeout(() => {
+    const run = () => { renderCrates(); renderHistory(); if (state.view === "ranking") renderRanking(); };
+    typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 800 }) : run();
+  }, 60);
 }
 const saveSettings = () => api("/api/settings", state.settings);
 
@@ -377,7 +396,8 @@ function renderPortfolio() {
   const tree = state.group
     ? byCrate(rows).map((g) => ({ kind: "group", id: g.key, name: crateText(g.crate), crate: g.crate, totals: g.totals, children: g.rows.map(leaf) }))
     : rows.map(leaf);
-  fresh(treeTableView({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory", tableClass: "pf-table sort-table--rows" }), host);
+  // draw (not fresh): lit keeps the existing rows and only touches what changed, so one added item adds one row
+  draw(treeTableView({ tree, open: state.open, columns: cols, sort: state.sort, cell: pfCell, groupCell, label: "Inventory", tableClass: "pf-table sort-table--rows" }), host);
   // only your own order can be dragged (a sorted list has no place to drop into)
   host.querySelectorAll("tr.tt-row--item").forEach((tr) => { tr.draggable = !state.sort.column; tr.tabIndex = 0; });
   $("pf-hint").hidden = false;
@@ -476,16 +496,20 @@ async function addDialog(preset = "") {
 function quickAdd(name) {
   const p = latestPrices(market()).get(name);
   let id;
-  // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount
+  // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount.
+  // The measuring happens once the browser has laid the page out for painting, not in a forced layout inside the click.
   const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
   const bought = addDateFor(name);
   change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought }); });
   // stacking may have merged it into an existing line: light that one up
   id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === bought)?.id;
-  const shift = anchor.getBoundingClientRect().top - before;
-  if (shift && state.view === "inventory") window.scrollBy({ top: shift, behavior: "instant" });
+  const inventory = state.view === "inventory";
+  requestAnimationFrame(() => {
+    const shift = anchor.getBoundingClientRect().top - before;
+    if (shift && inventory) window.scrollBy({ top: shift, behavior: "instant" });
+    flashRow(id, { scroll: false });
+  });
   toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
-  flashRow(id, { scroll: false });
 }
 
 function removeHolding(id) {
@@ -523,6 +547,25 @@ const MK_COLS = [
 
 ];
 
+/** Update only the "You own" cells that changed; false when the table is not drawn yet. */
+function patchOwned() {
+  const host = $("mk-table");
+  const rows = host.querySelectorAll("tr[data-item][data-owned]");
+  if (!rows.length) return false;
+  const owned = new Map();
+  for (const h of state.holdings) owned.set(h.name, (owned.get(h.name) || 0) + (Number(h.qty) || 0));
+  for (const tr of /** @type {any} */ (rows)) {
+    const n = owned.get(tr.dataset.item) || 0;
+    if (String(n) === tr.dataset.owned) continue;
+    tr.dataset.owned = String(n);
+    tr.classList.toggle("is-owned", n > 0);
+    const td = tr.children[2];
+    if (td) fresh(ownedCell(n), td);
+  }
+  return true;
+}
+const ownedCell = (n) => (n ? html`<span class="badge badge--solid" title=${`You own ${n}`}>×${n}</span>` : html`<span class="muted">—</span>`);
+
 function marketRows() {
   const prices = latestPrices(market());
   const owned = new Map();
@@ -547,10 +590,10 @@ function renderMarket() {
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? html`<th style=${`width:${c.width}`}></th>` : html`<th class=${c.cls || ""} style=${`width:${c.width}`} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
   const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
-  const body = rows.map((r) => html`<tr data-item=${r.i.name} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
+  const body = rows.map((r) => html`<tr data-item=${r.i.name} data-owned=${r.owned} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add=${r.i.name} aria-label=${`Add ${r.i.name}`} title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
       <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info=${r.i.name} title=${`${r.i.name}: price history`}>${r.i.name}</button></div></td>
-      <td class="num">${r.owned ? html`<span class="badge badge--solid" title=${`You own ${r.owned}`}>×${r.owned}</span>` : html`<span class="muted">—</span>`}</td>
+      <td class="num">${ownedCell(r.owned)}</td>
       <td class="small"><div class="crate-cell">${r.crates.length ? html`${r.crates.map((c) => crateIcon(c, 24))}${r.rate != null ? html` <span class="muted">${r.rate}%</span>` : ""}` : html`${crateIcon(null)}${r.i.nx_price ? html` <span class="muted">${r.i.nx_price.toLocaleString("en-US")} NX</span>` : r.i.on_sale === false ? html` <span class="muted">off sale</span>` : ""}`}</div></td>
       <td class="num strong" title=${full(r.price)}>${meso(r.price)}</td>
       <td class=${`num ${tone(r.change)}`}>${r.change == null ? "—" : pct(r.change / 100, 0)}</td>

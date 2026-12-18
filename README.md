@@ -22,6 +22,10 @@ Part of [or1n's web apps](https://github.com/or1n/or1ns-web-apps) · repo `or1ns
 - Price history from your CSV imports plus the hub's cozy.markets and meso.watch history.
 - Money rates (USD, EUR) per import, profiles and drag-and-drop ordering.
 
+## Speed
+
+Adding, removing or editing an item redraws only the inventory and its totals, and updates the "You own" cells of the market list in place instead of rebuilding its ~1000 rows. The crate and history views refresh when the browser is idle, the inventory is diffed by lit-html (one added item adds one row), and the save to the hub is debounced (350 ms, and on tab hide) so it never blocks the screen. The click-to-JS time of a quick add fell from about 860 ms to about 70-100 ms on a 153-line inventory.
+
 ## Run
 
 `node server.mjs` (or `Start Cash Portfolio.cmd`), then open http://127.0.0.1:8770/nx-portfolio/ (inside the hub)
