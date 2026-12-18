@@ -6,6 +6,7 @@ import { hubPriceList, hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js
 import { nxPer1k } from "/shared/js/bento.mjs";
 import { loadForecast, forecastView, forecastSortValue, FORECAST_TITLE } from "/shared/js/forecast.mjs";
 import { trimImage } from "/shared/js/image.mjs";
+import { startLoad } from "/shared/js/loader.mjs";
 import { initCursor, bindCursorSize } from "/shared/js/cursor.mjs";
 import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
@@ -138,7 +139,7 @@ async function applyHubCrates() {
 let INFL = null;
 const inflAt = (ms) => { if (!INFL?.days?.length) return null; const t = new Date(ms).toISOString().slice(0, 10); let v = INFL.days[0].index; for (const d of INFL.days) { if (d.t > t) break; v = d.index; } return v; };
 async function loadInflation() {
-  try { const r = await fetch("/api/inflation"); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
+  try { const r = await fetch("/api/inflation?best=1"); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
 }
 /** Per item from the hub: worn (ClassicRank), sold ever, volume, NX rate, 30-day forecast and buy / hold / sell. */
 let INS = new Map(), INS_META = null;
@@ -148,7 +149,8 @@ async function loadInsights() {
 const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
 let FC = new Map();
-loadForecast({ all: true }, "").then((m) => { FC = m; renderAll(); });
+/** Forecast for every item: heavy, so it loads after the first paint and never blocks the loader. */
+function loadAllForecast() { return loadForecast({ all: true }, "").then((m) => { FC = m; renderAll(); }).catch(() => { /* hub off: no forecast column */ }); }
 const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 function adviceView(x) {
@@ -175,6 +177,8 @@ async function withGameCash(catalog) {
   let game; try { game = await hubGameItems({ cash: 1, full: 0 }); } catch { return; }
   const byName = new Map(game.filter((g) => g.name).map((g) => [String(g.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), g]));
   let n = 0;
+  // a crate is a Cash item too: its icon is the game icon of the item with the same name (new crates resolve the same way)
+  for (const c of catalog.crates || []) { const g = byName.get(String(c.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()); if (g?.icon) { c.icon = hubUrl(g.icon); n++; } }
   for (const it of catalog.items || []) {
     const g = byName.get(String(it.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()); if (!g) continue;
     it.game_id = g.game_id; it.game_name = g.name; if (g.icon) { it.icon = hubUrl(g.icon); n++; }
@@ -182,10 +186,19 @@ async function withGameCash(catalog) {
   if (n) { marketMemo = null; renderAll(); }
 }
 async function load(profileId = null) {
-  const [catalog, s] = await Promise.all([
-    state.catalog || fetch("data/catalog.json").then((r) => r.json()),
-    api(`/api/state${profileId ? `?profile=${encodeURIComponent(profileId)}` : ""}`),
-  ]);
+  // the portfolio comes lean (small, draws at once); the MB-sized import history rides in parallel and is cached by ETag
+  const L = startLoad({ label: "Loading NX Portfolio" });
+  let n = 0; const total = 3;
+  const track = (msg, p) => { L.step(`${msg}…`, n, total); return p.then((v) => { n++; L.step(`${msg}: done (${n} of ${total})`, n, total); return v; }); };
+  let catalog, s, snaps;
+  try {
+    [catalog, s, snaps] = await Promise.all([
+      state.catalog || track("Loading item catalog", fetch("data/catalog.json").then((r) => r.json())),
+      track("Loading portfolio", api(`/api/state?lean=1${profileId ? `&profile=${encodeURIComponent(profileId)}` : ""}`)),
+      track("Loading price history", api("/api/snapshots")),
+    ]);
+  } catch (e) { L.fail(e); throw e; }
+  s.snapshots = snaps.snapshots;
   state.catalog = catalog; queueMicrotask(mountCapture); if (!catalog.gameApplied) withGameCash(catalog);
   state.snapshots = s.snapshots;
   state.profiles = s.profiles || [];
@@ -195,7 +208,8 @@ async function load(profileId = null) {
   if (state.holdings.length !== s.holdings.length) saveQuiet();
   Object.assign(state.settings, s.settings || {});
   state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
-  loadHubHistory(); applyHubCrates();
+  L.done();   // the page can draw now; the rest loads after the first paint
+  loadHubHistory(); applyHubCrates(); loadAllForecast();
 }
 
 // ---------- shared bits ----------

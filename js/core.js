@@ -13,11 +13,15 @@
 export const CURRENCIES = { USD: "$", EUR: "€" };
 
 /** Newest price per item over all imports (an item missing from one import keeps its last price). */
+const PRICE_MEMO = new WeakMap();   // snapshots array -> { len, map }: the scan over every snapshot runs once per list, not once per redraw
 export function latestPrices(snapshots) {
+  const hit = PRICE_MEMO.get(snapshots);
+  if (hit && hit.len === snapshots.length) return hit.map;
   const map = new Map();
   for (const s of [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at))) {
     for (const it of s.items) if (it.typical != null) map.set(it.name, { ...it, taken_at: s.taken_at });
   }
+  PRICE_MEMO.set(snapshots, { len: snapshots.length, map });
   return map;
 }
 

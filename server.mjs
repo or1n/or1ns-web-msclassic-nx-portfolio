@@ -6,10 +6,10 @@
 import { createServer } from "node:http";
 import { shield } from "../../../shared/node/guard.mjs";
 import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { send, readJson, serveFile, guard, isSharedAsset } from "../../../shared/node/http.mjs";
+import { send, sendFast, readJson, serveFile, guard, isSharedAsset } from "../../../shared/node/http.mjs";
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 import { createBuildToken } from "../../../shared/node/build-token.mjs";
 
@@ -90,14 +90,23 @@ async function readHistory() {
   return { snapshots: Array.isArray(db.snapshots) ? db.snapshots : [] };
 }
 
+const SNAP = { stamp: null, body: "", pre: null };
 async function api(req, res, url) {
   const { pathname: p } = url;
+  // The imported snapshots are the heavy part (MBs): sent apart, gzip made once per file change, ETag so a reload costs a 304.
+  if (req.method === "GET" && p === "/api/snapshots") {
+    const st = await stat(FILES.history).catch(() => null);
+    const stamp = st ? `${st.mtimeMs}:${st.size}` : "none";
+    if (SNAP.stamp !== stamp) { const h = await readHistory(); SNAP.stamp = stamp; SNAP.body = JSON.stringify({ snapshots: h.snapshots }); SNAP.pre = { tag: `"snap-${stamp}"` }; }
+    return sendFast(req, res, 200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-cache" }, SNAP.body, SNAP.pre);
+  }
   if (req.method === "GET" && p === "/api/state") {
     const db = await readProfiles();
     const want = url.searchParams.get("profile");
     const prof = db.profiles.find((x) => x.id === want) || db.profiles.find((x) => x.id === db.active) || null;
+    const lean = url.searchParams.get("lean") === "1";
     const [history, portfolio, settings] = await Promise.all([
-      readHistory(), prof ? readJsonFile(portfolioFile(prof.id), { holdings: [] }) : { holdings: [] }, readJsonFile(FILES.settings, {}),
+      lean ? { snapshots: [] } : readHistory(), prof ? readJsonFile(portfolioFile(prof.id), { holdings: [] }) : { holdings: [] }, readJsonFile(FILES.settings, {}),
     ]);
     return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], settings, profiles: db.profiles, profile: prof?.id || null });
   }
