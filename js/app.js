@@ -1,6 +1,7 @@
 // MSClassic Cash Portfolio: page wiring. Logic lives in core.js (pure, tested); shared UI comes from /shared/.
 import { initTheme, initTabs, initPanels } from "/shared/js/ui.mjs";
 import { initShell } from "/shared/js/shell.mjs";
+import { keepPosition } from "/shared/js/keep-position.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
 import { hubPriceList, hub, hubGameItems, hubUrl, GAME_SOURCE } from "/shared/js/hub.mjs";
 import { nxPer1k } from "/shared/js/bento.mjs";
@@ -109,13 +110,17 @@ const history = createHistory({
   set: (v) => { state.holdings = v; saveQuiet(); renderAfterChange(); },
 });
 /** Record, change, save, redraw: the one way the inventory changes. */
-function change(label, fn) {
-  history.record(label);
-  fn();
-  // the same item, bought for the same price on the same date, is kept as one stack
-  state.holdings = mergeStacks(state.holdings);
-  saveQuiet();
-  renderAfterChange();
+function change(label, fn, key) {
+  // the edit and its redraw run at once inside keepPosition (it calls them synchronously), which then puts the row
+  // or the focused box back at the same spot in the viewport after the render settles
+  void keepPosition(document.body, () => {
+    history.record(label);
+    fn();
+    // the same item, bought for the same price on the same date, is kept as one stack
+    state.holdings = mergeStacks(state.holdings);
+    saveQuiet();
+    renderAfterChange();
+  }, { key });
 }
 // After an inventory change only the inventory and its totals are redrawn at once; the market table just updates its "You own" cells
 // (a full redraw of ~1000 rows cost most of a second), and the crate and history views follow when the browser is idle.
@@ -437,7 +442,7 @@ function setHolding(id, field, raw) {
     else if (field === "bought_mode") x.bought_at = raw === "release" ? "release" : today();
     else if (field === "buy_price") { x.buy_price = parseMeso(raw); x.price_set = x.buy_price != null; if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) x.bought_at = d; } }
     else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) x.buy_price = Math.round(v); } }
-  });   // you only need to remember one of the two: the price paid gives the day it cost that, the day gives that day's price
+  }, id);   // you only need to remember one of the two: the price paid gives the day it cost that, the day gives that day's price
 }
 
 /** "9.5M", "250k", "1,200,000" -> meso; "" -> null */
@@ -496,35 +501,26 @@ async function addDialog(preset = "") {
 function quickAdd(name) {
   const p = latestPrices(market()).get(name);
   let id;
-  // keep what is under the mouse where it is: the inventory above grows, so scroll by the same amount.
-  // The measuring happens once the browser has laid the page out for painting, not in a forced layout inside the click.
-  const anchor = $("mk-table"), before = anchor.getBoundingClientRect().top;
   const bought = addDateFor(name);
-  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought }); });
+  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought }); }, name);
   // stacking may have merged it into an existing line: light that one up
   id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === bought)?.id;
-  const inventory = state.view === "inventory";
-  requestAnimationFrame(() => {
-    const shift = anchor.getBoundingClientRect().top - before;
-    if (shift && inventory) window.scrollBy({ top: shift, behavior: "instant" });
-    flashRow(id, { scroll: false });
-  });
+  flashRow(id);
   toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
 }
 
 function removeHolding(id) {
   const h = state.holdings.find((x) => x.id === id);
   if (!h) return;
-  change(`remove ${h.name}`, () => { state.holdings = state.holdings.filter((x) => x.id !== id); });
+  change(`remove ${h.name}`, () => { state.holdings = state.holdings.filter((x) => x.id !== id); }, id);
   toast(`${h.name} removed.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
 }
 
 /** Briefly light up the row of a holding that just arrived. */
-function flashRow(id, { scroll = true } = {}) {
+function flashRow(id) {
   const tr = $("pf-table").querySelector(`tr[data-key="${CSS.escape(id || "")}"]`);
   if (!tr) return;
   tr.classList.add("is-new");
-  if (scroll) tr.scrollIntoView({ block: "nearest", behavior: "smooth" });
   setTimeout(() => tr.classList.remove("is-new"), 1600);
 }
 

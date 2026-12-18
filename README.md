@@ -49,3 +49,7 @@ This repo holds methods (code, algorithms, parsers, tests). Personal data (saved
 ## Saving changes
 
 From the umbrella repo: `node scripts/sync.mjs "what changed"` checks only the changed files, runs the tests (`node tests/portfolio.test.mjs`), refuses private-looking files, commits and pushes.
+
+## Staying in place
+
+Edits (add, change, remove, reload) are wrapped in `keepPosition` from `shared/js/keep-position.mjs`, so the row or box you worked on stays at the same spot in the window: no scroll jump, focus and caret kept. See `shared/UI-DATABASE.md`.
