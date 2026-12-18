@@ -301,6 +301,7 @@ export function buildSnapshot(rows, { takenAt = new Date(), rates = {} } = {}) {
  * item over the last day / week / month (from your imports). Newest purchase first.
  * -> [{ id, name, qty, bought, paid, now, pl, pct, day, week, month, days }]
  */
+/** @param {any[]} holdings @param {any} snapshots @param {(h: any) => any} [catalogCrate] */
 export function purchaseHistory(holdings, snapshots, catalogCrate = () => null) {
   const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   const lastAt = list.length ? list[list.length - 1].taken_at : null;

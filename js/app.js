@@ -24,7 +24,7 @@ import {
   CURRENCIES, latestPrices, valueRows, totals, byCrate, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory,
   sortHoldingRows, moveHolding, buildSnapshot, crateLabel, cratesOf, newestRate, itemSeries, crateStart, releaseLabel, mergeStacks, performance, priceOn, dateForPrice,
 } from "./core.js";
-import { mountInvCapture } from "./inv-capture.js?v=11";
+import { mountInvCapture } from "./inv-capture.js";
 
 /** @param {string} id @returns {any} */
 const $ = (id) => document.getElementById(id);
@@ -794,7 +794,7 @@ async function profileDialog({ create = !state.profile } = {}) {
       ${p ? html`<button type="button" class="btn btn--ghost btn--sm profile-del" data-delete>Remove this profile</button>` : ""}
     </div>`,
   });
-  const d = document.querySelector("dialog.ask");
+  const d = /** @type {HTMLDialogElement} */ (document.querySelector("dialog.ask"));
   let picked = null;
   const ac = new AbortController(); // the dialog element is reused: drop these listeners when it closes
   done.finally(() => ac.abort());

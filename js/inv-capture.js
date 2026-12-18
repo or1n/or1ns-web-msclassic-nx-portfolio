@@ -58,7 +58,7 @@ function saveTaught(name, s) { try { const all = JSON.parse(localStorage.getItem
 export async function iconLibrary(items, onProgress) {
   // 16 pictures at a time (all 2700 at once made most of them time out, so only a few hundred items were known)
   const lib = [], todo = items.filter((i) => i.icon); let done = 0;
-  const one = (it) => new Promise((ok) => {
+  const one = (it) => new Promise(/** @param {(v?: any) => void} ok */ (ok) => {
     setTimeout(ok, 8000);   // a picture that never answers does not hold up the rest
     const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { const w = im.naturalWidth + 8, h = im.naturalHeight + 8, c = ctxOf(w, h); c.fillStyle = "rgb(167,181,201)"; c.fillRect(0, 0, w, h); c.drawImage(im, 4, 4); let s = null, sb = null; try { const d = c.getImageData(0, 0, w, h).data; s = signature(d, w, h); sb = signature(d, w, h, { badge: true }); } catch { /* a picture from a site that does not allow reading it */ } if (s) lib.push({ name: it.name, pet: !!it.pet, ...s, b: sb });   /* b: the badge corner left out, as the game covers it */ ok(); }; im.onerror = ok; im.src = /^https?:\/\//.test(it.icon) && !it.icon.startsWith(location.origin) ? "/api/icon?src=" + encodeURIComponent(it.icon) : it.icon;   // the hub's saved copy: same site, so it can be read
   }).then(() => { done++; if (done % 100 === 0) onProgress?.(done, todo.length); });
@@ -98,12 +98,14 @@ export function findCells(d, W, H) {
   const xs = runs((x) => pc[x] < n * 0.45 && cc[x] > n * 0.04, W).filter(([a, b]) => b - a > size * 0.7 && b - a < size * 1.35);
   return xs.length ? { xs, ys } : null;
 }
+/** The grid the last read found (columns and rows), for the debug overlay. @type {{ xs: any, ys: any, auto: boolean } | null} */
+let lastGrid = null;
 export function readGrid(source, box, lib, debug = false) {
   const c = ctxOf(Math.round(box.w), Math.round(box.h)); c.drawImage(source, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
   const cw = box.w / COLS, ch = box.h / ROWS; let xs = Array.from({ length: COLS }, (_, k) => [k * cw + 2, (k + 1) * cw - 2]), ys = Array.from({ length: ROWS }, (_, k) => [k * ch + 2, (k + 1) * ch - 2]);
   const g = findCells(c.getImageData(0, 0, Math.round(box.w), Math.round(box.h)).data, Math.round(box.w), Math.round(box.h));
   if (g) { xs = g.xs; ys = g.ys; }
-  const rows = []; readGrid.last = { xs, ys, auto: !!g };
+  const rows = []; lastGrid = { xs, ys, auto: !!g };
   for (const [ya, yb] of ys) { const row = []; for (const [xa, xb] of xs) {
     const x = Math.round(xa), y = Math.round(ya), w = Math.round(xb - xa) + 1, h = Math.round(yb - ya) + 1;
     const px = c.getImageData(x, y, w, h).data, badge = hasBadge(px, w, h), s = signature(px, w, h, { badge });
@@ -187,7 +189,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const x0 = best(b.x, (x) => col(x, b.y, b.y + b.h)), x1 = best(b.x + b.w, (x) => col(x, b.y, b.y + b.h)), y0 = best(b.y, (y) => row(y, b.x, b.x + b.w)), y1 = best(b.y + b.h, (y) => row(y, b.x, b.x + b.w));
     return x1 - x0 > 20 && y1 - y0 > 10 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : b; };
   const say = (t) => { $("status").textContent = t; };
-  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); const L = readGrid.last; if (L?.auto && !drag) { cx.strokeStyle = "#0f0"; for (const [ya, yb] of L.ys) for (const [xa, xb] of L.xs) cx.strokeRect(b.x + xa, b.y + ya, xb - xa, yb - ya); } } };
+  const draw = () => { if (!src) return; const w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight; if (!w) return; cv.width = w; cv.height = h; cx.drawImage(src, 0, 0); const b = drag || box; if (b) { cx.strokeStyle = "#ff0"; cx.lineWidth = 2; cx.strokeRect(b.x, b.y, b.w, b.h); for (let k = 1; k < COLS; k++) cx.strokeRect(b.x + (b.w / COLS) * k, b.y, 0, b.h); for (let k = 1; k < ROWS; k++) cx.strokeRect(b.x, b.y + (b.h / ROWS) * k, b.w, 0); const L = lastGrid; if (L?.auto && !drag) { cx.strokeStyle = "#0f0"; for (const [ya, yb] of L.ys) for (const [xa, xb] of L.xs) cx.strokeRect(b.x + xa, b.y + ya, xb - xa, yb - ya); } } };
   const toSrc = (e) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * cv.width, y: ((e.clientY - r.top) / r.height) * cv.height }; };
   cv.addEventListener("pointerdown", (e) => { const p = toSrc(e); drag = { x: p.x, y: p.y, w: 0, h: 0, x0: p.x, y0: p.y }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointerleave", () => { lp.hidden = true; });
@@ -213,6 +215,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     for (const o of col.rows.flat()) if (!o.empty && (o.unsure || !o.name) && o.s) { const m = bestMatch(lib, o.s, o.badge); if (m && !m.unsure) Object.assign(o, { name: m.name, pet: m.pet, d: m.d, unsure: false, png: null }); }
     renderResult();
   }
+  /** @type {any[] | undefined} */ let lastTodo;   /* what the last result still lacks, by row, for the teach buttons */
   function renderResult() {
     const seen = col.counts(), have = new Map(); for (const h of holdings()) have.set(h.name, (have.get(h.name) || 0) + (Number(h.qty) || 1));
     const names = [...new Set([...seen.keys(), ...have.keys()])].filter((n) => seen.has(n) || col.rows.length).sort();
@@ -223,7 +226,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const unNote = un ? html`<p class="small neg">${un} icons were not recognised for sure and are not counted. Name them below: the reader learns each picture and checks the others again.</p>
       <datalist id="ic-names">${allNames.map((n) => html`<option value=${n}></option>`)}</datalist>
       <div class="cluster">${todo.slice(0, 40).map((c, k) => html`<div class="card stack" style="padding:6px;gap:4px;inline-size:15rem"><img loading="lazy" decoding="async" src=${c.png} alt="icon not recognised" style="inline-size:48px;image-rendering:pixelated"><span class="small muted">Best guesses:</span><span class="cluster" style="gap:4px">${[...new Map((c.top || []).map((t) => [t.name, t])).values()].slice(0, 5).map((t) => html`<button type="button" class="btn btn--sm btn--ghost" data-ic-teach=${k} data-name=${t.name}>${t.name}</button>`)}</span><span class="cluster" style="gap:4px"><input class="input" list="ic-names" data-ic-teachname=${k} placeholder="or type its name" style="inline-size:11rem"><button type="button" class="btn btn--sm" data-ic-teach=${k}>This one</button></span></div>`)}</div>` : "";
-    renderResult.todo = todo;
+    lastTodo = todo;
     const table = rows.length ? html`<table class="sort-table sort-table--fit"><thead><tr><th>Item</th><th class="num">In the game</th><th class="num">In the portfolio</th><th>Then</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${r.n}</td><td class="num">${r.s}</td><td class="num">${r.h}</td><td>${r.s > r.h ? html`<label class="small">Paid <input class="input input--num" data-ic-price=${r.n} size="8" placeholder="meso"></label> <label class="small">on <input class="input" type="date" data-ic-date=${r.n}></label> <button type="button" class="btn btn--sm" data-ic-add=${r.n} data-n=${r.s - r.h}>Add ${r.s - r.h}</button>` : html`<span class="small muted">${r.h - r.s} more in the portfolio than in the game (sold, worn or not scrolled to yet)</span>`}</td></tr>`)}</tbody></table>` : (un ? "" : html`<p class="small">The portfolio matches the ${col.rows.length} rows read.</p>`);
     fresh(!col.rows.length ? "" : html`${unNote}${table}`, $("result"));
   }
@@ -236,7 +239,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   });
   host.addEventListener("click", async (e) => {
     const t = /** @type {any} */ (e.target).closest("[data-ic-teach]");
-    if (t) { const k = Number(t.dataset.icTeach), c = renderResult.todo?.[k], name = t.dataset.name || host.querySelector(`[data-ic-teachname="${k}"]`)?.value?.trim(); if (c && name) teach(c, name); return; }
+    if (t) { const k = Number(t.dataset.icTeach), c = lastTodo?.[k], name = t.dataset.name || host.querySelector(`[data-ic-teachname="${k}"]`)?.value?.trim(); if (c && name) teach(c, name); return; }
     const a = /** @type {any} */ (e.target).closest("[data-ic-add]"); if (a) { const n = a.dataset.icAdd; onAdd({ name: n, qty: Number(a.dataset.n), price: host.querySelector(`[data-ic-price="${CSS.escape(n)}"]`).value, date: host.querySelector(`[data-ic-date="${CSS.escape(n)}"]`).value }); renderResult(); return; }
     const k = /** @type {any} */ (e.target).closest("[data-ic]")?.dataset.ic;
     if (k === "share") { stop(true); try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false, selfBrowserSurface: "exclude" }); } catch (err) { say("Not shared: " + err.message); return; } const v = document.createElement("video"); v.muted = true; v.srcObject = stream; await v.play(); src = v; col = rowCollector(); $("stop").hidden = false; clearInterval(timer); timer = setInterval(tick, 500); stream.getVideoTracks()[0].addEventListener("ended", stop); tick(); }
