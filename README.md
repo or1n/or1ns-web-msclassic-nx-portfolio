@@ -32,7 +32,14 @@ Adding, removing or editing an item redraws only the inventory and its totals, a
 
 ## Built with
 
-Node.js server, vanilla JavaScript on the shared UI.
+Small Node server (`server.mjs`, Node built-ins and shared helpers only; inside the hub it runs on the hub's port) and vanilla JavaScript drawn with lit-html.
+- **Lean state**: the client holds holdings, the catalog and the price snapshots (`/api/snapshots`) only; merged hub history is memoised by snapshot and history count.
+- **Row patching**: add, remove or edit redraws the inventory and totals only, and patches the "You own" cells of the market list in place (`patchOwned`) instead of rebuilding its rows.
+- **keepPosition**: each edit runs inside `keepPosition` so scroll, focus and caret stay.
+- **Debounced save**: portfolio writes are batched (350 ms and on tab hide) and written atomically by the server (`writeAtomic`).
+- **Cash inventory reader** (`js/inv-capture.js`): reads the in-game inventory from a shared window on your screen, in the browser only.
+- **Tests**: `node tests/portfolio.test.mjs` and `tests/add.test.mjs`.
+- **Security**: answers only on this PC and only to its own page (shared `shield`/guard); data stays in the hub's data folder and is never committed.
 
 ## Related repos
 
@@ -44,7 +51,7 @@ Node.js server, vanilla JavaScript on the shared UI.
 
 ## Data and privacy
 
-This repo holds methods (code, algorithms, parsers, tests). Personal data (saved profiles, holdings, databases, raw captures of other sites) stays on the PC and is never committed.
+This repo holds methods (code, algorithms, parsers, tests). Personal data (saved profiles, holdings, databases, downloaded copies of other sites) stays on the PC and is never committed.
 
 ## Saving changes
 
