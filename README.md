@@ -12,6 +12,73 @@ MapleStory and all its art, sprites, icons and game data are by Nexon (originall
 Open source, and no credit is taken for any dataset. Only what the game client does not hold comes from players' sites, which belong to their makers: prices, price history, sold lists, player-gathered drops and formulas from [cozy.markets](https://cozy.markets/), [meso.watch](https://meso.watch/), [meowdb](https://meowdb.com/msclassic), [ClassicRank](https://classicrank.com/), [g2g.com](https://www.g2g.com/) and [henesys.gg](https://henesys.gg/) (a guide used in the Sin workbook). Thank you.
 <!-- credits:end -->
 
+Track what your Cash Shop items are worth in meso and real money, per purchase, per crate and over time. Shown here with a demo portfolio, never real holdings.
+
+![NX Portfolio](docs/screenshots/01-hero.webp)
+
+## Features
+
+### The inventory
+
+![The inventory](docs/screenshots/01-hero.webp)
+
+Every item you own with quantity, price paid, worth, gain and gain %, edited in place with undo and redo. Totals, NX rate and the real-money value sit above it.
+
+### By crate
+
+![By crate](docs/screenshots/02-by-crate.webp)
+
+The same items grouped per crate, so you see which crate paid off.
+
+### Grid
+
+![Grid](docs/screenshots/03-grid.webp)
+
+A compact picture view of the inventory, sorted by value or gain.
+
+### History
+
+![History](docs/screenshots/04-history.webp)
+
+Worth over time against what you paid and against inflation, by total, crate or item, for periods from 6 hours to since release.
+
+### Money rate
+
+![Money rate](docs/screenshots/05-money-rate.webp)
+
+Set a meso to real-money rate (per 1K meso, USD or EUR) to see the portfolio in money.
+
+### Light theme
+
+![Light theme](docs/screenshots/06-light-theme.webp)
+
+Every shared app has a light and a dark theme from the same design tokens.
+
+## How it is built
+
+- **Stack**: vanilla JavaScript drawn with lit-html, the shared design system, and the MSClassic hub (Node 26, built-ins only, `node:sqlite`) for data and maths.
+- **Data flow**: the extension and the game extract feed the hub; the app only asks and draws.
+
+```mermaid
+flowchart LR
+  X[Chrome extension] -->|captures| H[(Hub: node:sqlite)]
+  G[Game extract] --> H
+  H -->|memoised JSON, ETag| A[NX Portfolio]
+  A -->|lit-html + shared design| U[You]
+```
+
+- **Security**: answers only on this PC and to its own pages; the shared guard adds rate limits and blocking, a strict Content-Security-Policy with Trusted Types (pages draw only through lit-html), and no secrets in code. Personal data stays in the user's data folder and is never committed.
+- **Caching and speed**: app files are fingerprinted (`?v=`) and cached for a year, pages revalidate with ETag and answer 304; responses are gzip/brotli compressed; the hub memoises heavy endpoints.
+- **Testing**: unit tests sit next to the code; `node scripts/check.mjs` runs tests, types, lint, raw-HTML, secret and docs checks.
+- **Performance (measured)**: DOM ready in about 120 ms (measured on the hub).
+
+## How it works with the rest
+
+- **Hub** (`msclassic/apps/hub`, port 8770): owns the database, the API and all game maths. NX Portfolio only asks for field groups, paged and capped, and draws the answers.
+- **Chrome extension** (`msclassic-market`): reads market pages in the user's own browser and posts what it saw to the hub; the apps then show the fresh data.
+- **Shared** (`shared/`): one design system (tokens, tables, charts, steppers, loader, menu), the lit-html view helper and the server guard, imported by path so every app changes together.
+
+
 > Tracks what your Cash Shop items are worth in meso and real money: per purchase, per crate, and over time.
 
 Part of [or1n's web apps](https://github.com/or1n/or1ns-web-apps) · repo `or1ns-web-msclassic-nx-portfolio` · app
