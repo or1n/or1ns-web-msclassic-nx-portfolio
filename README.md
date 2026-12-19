@@ -55,6 +55,11 @@ Each crate's worth of one, per 1K NX and against its list price in euro, with it
 
 <img src="docs/screenshots/f5-crates.png" width="900" alt="Crates compared">
 
+### Ranking
+Every profile on this PC ranked on percentage gain, meso gain and biggest inventory, by total, month, week or day.
+
+<img src="docs/screenshots/f7-ranking.png" width="900" alt="Ranking">
+
 ### Portfolio over time
 
 Worth and paid over time in meso or money, total, per crate or per item, with the market drift shown so a gain is only real if it beats it.
