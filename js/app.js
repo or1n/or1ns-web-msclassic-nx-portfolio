@@ -15,7 +15,7 @@ import { ask } from "/shared/js/dialog.mjs";
 import { treeTableView } from "/shared/js/tree-table.mjs";
 import { html, render, fresh, draw, nothing } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
-import { addMathPanel } from "/shared/js/math-logic.mjs";
+import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { createHistory } from "/shared/js/history.mjs";
@@ -1217,5 +1217,5 @@ function mountSource() {
   } catch (e) {
     toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
   }
-  import("/formulas/math/nx.mjs").then((m) => addMathPanel({ render: m.nxMath })).catch(() => {});   // from the hub; the app works without it
+  addMathPanel({ render: () => mathPanelView("nx") });   // computed by the hub; the panel shows an error line when it is off
 })();
