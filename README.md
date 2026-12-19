@@ -23,18 +23,20 @@
 
 ### Screenshots
 
-| Screenshot (planned) | File | What it shows |
+| Screenshot | File | What it shows |
 | --- | --- | --- |
-| 01-hero | `docs/screenshots/01-hero.png` | Holdings table (demo data) |
-| 02-history | `docs/screenshots/02-history.png` | Value history |
+| 01-hero | `docs/screenshots/01-hero.png` | Summary tiles |
+| 02-value-over-time | `docs/screenshots/02-value-over-time.png` | Portfolio over time |
+| 03-holdings | `docs/screenshots/03-holdings.png` | Holdings table |
 | 99-light | `docs/screenshots/99-light.png` | Light theme |
 
 Dark theme, transparent PNG, one isolated element, rounded corners, tight crop; one light-theme shot per repo.
-<!-- screenshot slot: uncomment when the files exist
+
 ![01-hero.png](docs/screenshots/01-hero.png)
-![02-history.png](docs/screenshots/02-history.png)
+![02-value-over-time.png](docs/screenshots/02-value-over-time.png)
+![03-holdings.png](docs/screenshots/03-holdings.png)
 ![99-light.png](docs/screenshots/99-light.png)
--->
+
 
 <!-- showcase:end -->
 
