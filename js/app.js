@@ -13,7 +13,7 @@ import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { treeTableView } from "/shared/js/tree-table.mjs";
-import { html, render, fresh, draw, nothing } from "/shared/js/view.mjs";
+import { html, render, fresh, draw, nothing, sty } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 import { emptyState, errorBanner } from "/shared/js/data-states.mjs";
@@ -584,7 +584,7 @@ function renderMarket() {
   const get = { name: (r) => r.i.name.toLowerCase(), crate: (r) => (r.crates[0] ? crateText(r.crates[0]) : "~"), price: (r) => r.price, change: (r) => r.change, trend: (r) => r.trend, sales: (r) => r.sales, owned: (r) => r.owned, sold: (r) => ins(r.i.name)?.sold_total, listed: (r) => ins(r.i.name)?.listed_now, worn: (r) => ins(r.i.name)?.worn, volume: (r) => ins(r.i.name)?.volume, nx: (r) => { const v = ins(r.i.name)?.nx_rate; return v || null; }, advice: (r) => ins(r.i.name)?.score, fc: (r) => forecastSortValue(fc(r.i.name)) }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
-  const head = MK_COLS.map((c) => c.sort === false ? html`<th style=${`width:${c.width}`}></th>` : html`<th class=${c.cls || ""} style=${`width:${c.width}`} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
+  const head = MK_COLS.map((c) => c.sort === false ? html`<th ${sty(`width:${c.width}`)}></th>` : html`<th class=${c.cls || ""} ${sty(`width:${c.width}`)} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
   const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
   const body = rows.map((r) => html`<tr data-item=${r.i.name} data-owned=${r.owned} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add=${r.i.name} aria-label=${`Add ${r.i.name}`} title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
@@ -657,7 +657,7 @@ function renderCrates() {
   const get = { name: (x) => crateText(x.s.crate), ev: (x) => x.s.ev, perNx: (x) => x.s.perNx ?? null, coverage: (x) => x.s.coverage, owned: (x) => x.s.ownedValue, items: (x) => x.s.items.length, top: (x) => x.s.top?.price }[column];
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   const cols = [["name", "Crate"], ["items", "Items"], ["ev", "Worth of one"], ["perNx", "🪙 per 1K NX"], ["value", `Worth vs price (${cur()})`], ["coverage", "Priced"], ["top", "Best item"], ["owned", "You own"]];
-  const head = cols.map(([k, l]) => html`<th class=${k === "name" ? "" : "num"} style=${`width:${{ name: "330px", top: "220px" }[k] || "auto"}`} aria-sort=${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-crsort=${k} title=${`Sort by ${l}`}>${l}</button></th>`);
+  const head = cols.map(([k, l]) => html`<th class=${k === "name" ? "" : "num"} ${sty(`width:${{ name: "330px", top: "220px" }[k] || "auto"}`)} aria-sort=${column === k ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-crsort=${k} title=${`Sort by ${l}`}>${l}</button></th>`);
   const body = rows.map(({ s, m }) => {
     const c = s.crate;
     const ratio = m.evFx != null && m.price ? m.evFx / m.price : null;
