@@ -7,3 +7,7 @@ node_modules/
 
 data/profiles.json
 data/profiles/
+
+# Game art stays local; icons come from the hub
+assets/icons/
+assets/crates/
