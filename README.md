@@ -23,6 +23,8 @@ Track the Cash Shop items you hold: what they are worth now in meso and in euro,
 
 **Stack.** Front end: plain ES modules drawn with lit-html (Trusted Types, strict CSP) and the shared design system. Back end: the MSClassic hub (Node 26, `node:http`, `node:sqlite`, port 8770), which owns the prices, the rates and all the maths; this app asks and draws.
 
+**Coding methods.** Portfolio maths and prices stay on the hub; the page keeps only what you entered, with undo and redo, and one suite loader.
+
 ## Features
 
 ### Summary
