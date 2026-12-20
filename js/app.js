@@ -13,6 +13,7 @@ import { initTooltips } from "/shared/js/tooltip.mjs";
 import { initFeedback, toast, withBusy, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { treeTableView } from "/shared/js/tree-table.mjs";
+import { tableView } from "/shared/js/table-view.mjs";
 import { html, render, fresh, draw, nothing, sty } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
@@ -557,6 +558,7 @@ const MK_COLS = [
 /** Update only the "You own" cells that changed; false when the table is not drawn yet. */
 function patchOwned() {
   const host = $("mk-table");
+  if (host.querySelector("[data-tt-win]")) return false;   // a windowed table draws the rows in view from the state: redraw it
   const rows = host.querySelectorAll("tr[data-item][data-owned]");
   if (!rows.length) return false;
   const owned = new Map();
@@ -585,6 +587,8 @@ function marketRows() {
   });
 }
 
+/** Names of every market row after the filters (the table draws only the rows in view, so "Copy names" reads this). */
+let shownNames = /** @type {string[]} */ ([]);
 function renderMarket() {
   let rows = marketRows();
   const q = state.mkFilter.trim().toLowerCase();
@@ -597,7 +601,8 @@ function renderMarket() {
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? html`<th ${sty(`width:${c.width}`)}></th>` : html`<th class=${c.cls || ""} ${sty(`width:${c.width}`)} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
   const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
-  const body = rows.map((r) => html`<tr data-item=${r.i.name} data-owned=${r.owned} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
+  shownNames = rows.map((r) => r.i.name);
+  const rowTpl = (r) => html`<tr data-item=${r.i.name} data-owned=${r.owned} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add=${r.i.name} aria-label=${`Add ${r.i.name}`} title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
       <td><div class="item-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${iconImg(r.i)}<button type="button" class="link-btn strong one-line" data-info=${r.i.name} title=${`${r.i.name}: price history`}>${r.i.name}</button></div></td>
       <td class="num">${ownedCell(r.owned)}</td>
@@ -606,9 +611,9 @@ function renderMarket() {
       <td class=${`num ${tone(r.change)}`}>${r.change == null ? "—" : pct(r.change / 100, 0)}</td>
       <td class=${`num ${tone(r.trend)}`}>${r.trend == null ? html`<span class="muted small">${r.p?.trend_note || "—"}</span>` : pct(r.trend / 100, 0)}</td>
       <td class=${`num ${r.sales != null && r.sales < 10 ? "muted" : ""}`}>${r.sales ?? "—"}</td>
-      ${extra(ins(r.i.name), r.i.name)}</tr>`);
+      ${extra(ins(r.i.name), r.i.name)}</tr>`;
   fresh(rows.length
-    ? html`<div class="table-wrap mk"><table class="sort-table sort-table--rows"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`
+    ? tableView({ columns: MK_COLS.map((c) => ({ key: c.key, label: c.label })), rows, rowTpl, headTpl: () => head, appSort: true, filters: false, fit: false, tableClass: "sort-table--rows", wrapClass: "mk", label: "Market items" })
     : emptyState({ kind: "filtered", what: "items" }), $("mk-table"));
 }
 
@@ -1084,7 +1089,7 @@ function bind() {
   initDropZone($("drop"), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
   initDropZone(document.querySelector('[data-view="inventory"]'), { type: ITEM_TYPE, onDrop: (name) => quickAdd(name) });
   $("copy-names").addEventListener("click", async (e) => {
-    const names = [...$("mk-table").querySelectorAll("tr[data-item]")].map((tr) => tr.dataset.item);
+    const names = shownNames;
     try { await navigator.clipboard.writeText(names.join("\n")); flash(e.currentTarget, `Copied ${names.length}`); }
     catch { toast("The browser did not allow copying.", { tone: "warn" }); }
   });
@@ -1092,8 +1097,7 @@ function bind() {
   $("mk-search").addEventListener("keydown", (e) => {
     // Enter adds the first match
     if (e.key !== "Enter") return;
-    const first = $("mk-table").querySelector("tr[data-item]");
-    if (first) { e.preventDefault(); quickAdd(first.dataset.item); }
+    if (shownNames[0]) { e.preventDefault(); quickAdd(shownNames[0]); }
   });
   $("mk-crate").addEventListener("click", (e) => {
     const b = /** @type {any} */ (e.target).closest("[data-crate]");
