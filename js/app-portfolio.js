@@ -6,6 +6,7 @@ import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { treeTableView } from "/shared/js/tree-table.mjs";
 import { html, fresh, draw, nothing } from "/shared/js/view.mjs";
+import { itemIcon } from "/shared/js/item-icon.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
 import { CURRENCIES, latestPrices, valueRows, totals, byCrate, sortHoldingRows, crateLabel, cratesOf, newestRate, crateStart, releaseLabel, priceOn, dateForPrice } from "./core.js";
 import { $, INS, INS_META, TRASH, TT_CHEV, adviceView, avatarView, change, crateIcon, fc, fmtPer1k, full, history, iconImg, ins, market, me, meso, money, num0, pct, prefs, showMoney, signed, state, today, tone, when } from "./app-state.js";
@@ -182,7 +183,7 @@ function renderGrid(host, rows) {
   const slots = sorted.map((r) => {
     const tip = [r.item.name, `×${r.qty}`, `Worth ${meso(r.value)}`, r.pl != null ? `Gain ${signed(r.pl, meso)} (${pct(r.plPct)})` : "", crateText(r.crate)].filter(Boolean).join(" · ");
     return html`<button type="button" class="inv-slot" data-info=${r.item.name} title=${tip} aria-label=${tip}>
-      ${r.item.icon ? html`<img src=${r.item.icon} alt="" loading="lazy">` : html`<span class="muted">?</span>`}
+      ${itemIcon(r.item, { size: 32 })}
       ${r.qty > 1 ? html`<span class="inv-slot__qty">${r.qty}</span>` : ""}
       ${key === "plPct" && r.plPct != null ? html`<span class=${`inv-slot__tag ${tone(r.plPct)}`}>${pct(r.plPct, 0)}</span>` : key === "pl" && r.pl != null ? html`<span class=${`inv-slot__tag ${tone(r.pl)}`}>${signed(r.pl, meso)}</span>` : key === "value" && r.value != null ? html`<span class="inv-slot__tag">${meso(r.value)}</span>` : ""}
     </button>`;

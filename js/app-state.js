@@ -5,6 +5,7 @@ import { loadForecast } from "/shared/js/forecast.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { html } from "/shared/js/view.mjs";
+import { itemIcon } from "/shared/js/item-icon.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice } from "./core.js";
 import { mountInvCapture } from "./inv-capture.js";
@@ -43,9 +44,7 @@ export const when = (iso) => new Date(iso).toLocaleString(undefined, { day: "num
 export const shortWindow = (w) => (w || "").split(/\s+-\s+/).map((p) => p.replace(/^[A-Za-z]+day,\s*/, "").replace(/\s*\(.*?\)/g, "").replace(/\s+\d{1,2}:\d{2}\s*[AP]M/i, "").replace(/,\s*\d{4}/, "")
   .replace(/^([A-Z][a-z]{2})[a-z]*/, "$1")).join(" – ");
 // Item icons at 100 %: the shared .pixel-icon box (--icon-box) fits the largest game icon, nothing is scaled.
-export const iconImg = (item) => (item?.icon
-  ? html`<img class="pixel-icon item-icon" src=${item.icon} alt="" loading="lazy">`
-  : html`<span class="pixel-icon item-icon item-icon--none" aria-hidden="true">?</span>`);
+export const iconImg = (item) => itemIcon(item, { size: 32, cls: "pixel-icon" });
 /** Cash Shop: the game's own Cash Shop button (UI/StatusBar3.img), kept locally. */
 export const SHOP = html`<img loading="lazy" decoding="async" class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
