@@ -172,6 +172,17 @@ async function loadInsights() {
 }
 const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
+// D4 NX Ledger: your holdings valued per stored day by the hub (POST /api/ledger/value); the maths stays on the server
+let LEDGER = null;
+async function loadLedger() {
+  const hs = state.holdings.filter((h) => h.name && Number(h.qty) > 0).slice(0, 300);
+  if (!hs.length) { LEDGER = null; return; }
+  try {
+    const r = await fetch("/api/ledger/value", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ holdings: hs.map((h) => ({ name: String(h.name).slice(0, 200), qty: Number(h.qty), ...(/^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? { since: h.bought_at } : {}) })) }) });
+    if (!r.ok) return;
+    LEDGER = await r.json(); renderAll();
+  } catch { /* hub off: only your imports are charted */ }
+}
 let FC = new Map();
 /** Forecast for every item: heavy, so it loads after the first paint and never blocks the loader. */
 function loadAllForecast() { return loadForecast({ all: true }, "").then((m) => { FC = m; renderAll(); }).catch(() => { /* hub off: no forecast column */ }); }
@@ -183,7 +194,7 @@ function adviceView(x) {
   return html`<span class=${`badge badge--delta ${x.action === "buy" ? "up" : x.action === "sell" ? "down" : ""}`} title=${tip}>${x.action} · ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}%</span>`;
 }
 async function loadHubHistory() {
-  loadInflation(); loadInsights();
+  loadInflation(); loadInsights(); loadLedger();
   try {
     const names = [...new Set(state.holdings.map((h) => h.name))];
     if (!names.length) return;
@@ -741,6 +752,7 @@ function renderHistory() {
     const all = portfolioSeries(state.holdings, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true));
     series = [
       { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: keep(all.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) },
+      ...(moneyMode || !LEDGER?.series?.length ? [] : [{ key: "ledger", name: "Worth by the hub's daily prices (meso)", color: seriesColor(1), points: keep(LEDGER.series.map((d) => ({ t: Date.parse(d.day + "T12:00:00Z"), y: d.value }))) }]),
       ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.cost }))) }]),
       ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => { const a0 = inflAt(all[0].t), a1 = inflAt(p.t); return a0 && a1 ? { t: p.t, y: p.cost * a1 / a0 } : null; }).filter(Boolean)) }]),
     ];
