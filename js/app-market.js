@@ -28,7 +28,7 @@ function marketRows() {
   });
 }
 
-/** Names of every market row after the filters (the table draws only the rows in view, so "Copy names" reads this). */
+/** Names of every market row after the filters (the table draws only the rows in view; Enter in the search adds the first). */
 export let shownNames = /** @type {string[]} */ ([]);
 export function renderMarket() {
   let rows = marketRows();
