@@ -70,22 +70,6 @@ export async function setRates(taken_at) {
   renderAll();
 }
 
-// ---------- import ----------
-export async function importFile(file) {
-  const text = await file.text();
-  let rows;
-  try { rows = readCashCsv(text).rows; } catch (e) { toast(e.message, { tone: "bad" }); return; }
-  const known = new Set(state.catalog.items.map((i) => i.name));
-  const unknown = rows.filter((r) => !known.has(r.item)).length;
-  const snapshot = buildSnapshot(rows, { takenAt: new Date() });
-  const rates = await rateDialog(null, { title: "Money rate for this import", isImport: true });
-  if (rates) snapshot.rates = buildSnapshot([], { rates }).rates;
-  await api("/api/import", { snapshot, csv: text });
-  state.snapshots.push(snapshot);
-  toast(`Imported ${rows.length} prices${unknown ? ` (${unknown} items are new to the catalog: run npm run catalog to add their icons)` : ""}.`, { tone: "good" });
-  renderAll();
-}
-
 // ---------- wiring ----------
 /** The bought-on date new items get: today, their crate's release (when known), or the date you set. */
 export function addDateFor(name) {

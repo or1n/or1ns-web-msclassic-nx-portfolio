@@ -10,7 +10,7 @@ import { moveHolding } from "./core.js";
 import { $, ITEM_TYPE, api, change, history, saveSettings, setPref, state, today, when } from "./app-state.js";
 import { addDialog, quickAdd, removeHolding, renderPortfolio, setHolding } from "./app-portfolio.js";
 import { itemInfo, profileDialog, renderCrateFilter, renderCrates, renderHistory, renderMarket, shownNames } from "./app-market.js";
-import { importFile, renderAll, renderRanking, setRates, setView, syncAddDate } from "./app-actions.js";
+import { renderAll, renderRanking, setRates, setView, syncAddDate } from "./app-actions.js";
 
 export function bind() {
   initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
@@ -20,11 +20,6 @@ export function bind() {
   initFeedback();
   initPanels("cash-panels");
 
-  $("csv").addEventListener("change", async (e) => {
-    const f = /** @type {any} */ (e.target).files[0];
-    /** @type {any} */ (e.target).value = "";
-    if (f) await importFile(f).catch((err) => toast(`Import failed: ${err.message}`, { tone: "bad" }));
-  });
   $("rate-btn").addEventListener("click", () => { const last = state.snapshots[state.snapshots.length - 1]; if (last) setRates(last.taken_at); });
   document.querySelectorAll(".cur-btn").forEach((b) => b.addEventListener("click", () => {
     // "Meso" hides real money (the rates and numbers stay); $ or € shows it in that currency
