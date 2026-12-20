@@ -152,3 +152,6 @@ body.no-money .money-only { display: none !important; }
 
 /* Cash Inventory reader */
 .inv-cap__view canvas { max-inline-size: 100%; block-size: auto; cursor: crosshair; border: 1px solid var(--border, #8884); border-radius: 6px; }
+
+/* contrast on the cream info bar */
+#last-import { color: var(--fg); }
