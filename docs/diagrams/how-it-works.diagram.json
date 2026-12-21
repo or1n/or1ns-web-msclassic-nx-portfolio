@@ -1,0 +1,103 @@
+{
+  "title": "NX Portfolio: how it works",
+  "subtitle": "Lean state, cached snapshot history, instant adds",
+  "alt": "NX Portfolio: how it works",
+  "columns": [
+    {
+      "nodes": [
+        {
+          "id": "n0",
+          "title": "NX Portfolio page",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "row patching, no full rebuild"
+          ]
+        },
+        {
+          "id": "n5",
+          "title": "Meso and money value",
+          "role": "component",
+          "row": 1,
+          "lines": [
+            "computed server-side in hub"
+          ]
+        }
+      ]
+    },
+    {
+      "nodes": [
+        {
+          "id": "n1",
+          "title": "Debounced atomic save",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "temp file, then rename"
+          ]
+        },
+        {
+          "id": "n4",
+          "title": "Hub prices",
+          "role": "component",
+          "row": 1,
+          "lines": [
+            "live market values, read-only"
+          ]
+        }
+      ]
+    },
+    {
+      "nodes": [
+        {
+          "id": "n2",
+          "title": "Lean state",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "holdings in user data folder"
+          ]
+        },
+        {
+          "id": "n3",
+          "title": "Snapshot history",
+          "role": "component",
+          "row": 1,
+          "lines": [
+            "cached, separate file"
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "to": "n3",
+      "style": "optional"
+    },
+    {
+      "from": "n4",
+      "to": "n3",
+      "style": "optional"
+    },
+    {
+      "from": "n4",
+      "to": "n5",
+      "reverse": true
+    },
+    {
+      "from": "n5",
+      "to": "n0",
+      "style": "optional"
+    }
+  ]
+}
