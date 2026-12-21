@@ -6,8 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="MapleStory Classic Cash Shop portfolio: what your cash items and crate items are worth in meso and in real money, from imported meso.watch exports.">
 <title>MSClassic NX Portfolio</title>
-<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.43">
-<link rel="stylesheet" href="css/app.css?v=1.0.43">
+<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.44">
+<link rel="stylesheet" href="css/app.css?v=1.0.44">
 </head>
 <body>
 <div class="frame" data-nav="left">
@@ -55,14 +55,16 @@
   <div class="infobar" role="status" aria-live="polite">
     <span id="last-import">No CSV imported yet.</span>
     <span id="rate-text" class="muted money-only"></span>
-    <button id="rate-btn" class="btn btn--ghost btn--sm money-only" type="button" title="Set what 1,000 meso sell for in dollars and euros, for the newest import">Set money rate</button>
   </div>
 
   <main>
     <!-- Inventory: what you own (drop target) above every cash item -->
     <section id="view-inventory" class="view is-active stack" aria-label="Inventory">
       <div class="stats" id="summary"></div>
-      <details class="tile-surface pad" id="inv-capture-box"><summary><b>Read the Cash Inventory from the game</b> <span class="small muted">share the MapleStory window, scroll the inventory, compare with this portfolio</span></summary><div id="inv-capture"></div></details>
+      <section class="tile-surface" id="inv-capture-box" aria-label="Read the cash inventory from the game">
+        <header class="tile__head"><h2 class="tile__title">Read the cash inventory from the game</h2><p class="tile__sub">Share the MapleStory window, scroll the inventory, compare with this portfolio.</p></header>
+        <div class="tile__body"><div id="inv-capture"></div></div>
+      </section>
       <div class="tile-surface ms-window inv" id="drop" aria-label="Inventory: drop cash items here to add them">
         <div class="tile__head ms-window__head">
           <h2 class="tile__title">Inventory</h2>
@@ -179,6 +181,6 @@
 
   <div id="site-footer"></div>
 </div>
-<script type="module" src="js/app.js?v=1.0.43"></script>
+<script type="module" src="js/app.js?v=1.0.44"></script>
 </body>
 </html>

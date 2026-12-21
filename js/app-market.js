@@ -217,8 +217,7 @@ export function renderHistory() {
     ? html`<div class="table-wrap"><table class="sort-table"><thead><tr><th>Imported</th><th class="num">Items</th><th class="num">$ per 1K meso</th><th class="num">€ per 1K meso</th><th></th></tr></thead><tbody>
       ${[...state.snapshots].reverse().map((s) => html`<tr><td>${when(s.taken_at)}</td><td class="num">${s.items.length}</td>
         <td class="num">${s.rates?.USD ? `$${per1k(s.rates.USD).toPrecision(4)}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${per1k(s.rates.EUR).toPrecision(4)}` : "—"}</td>
-        <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-rate=${s.taken_at} title="Set this import's money rates">Rates</button>
-        <button class="btn btn--ghost btn--sm" type="button" data-del-import=${s.taken_at} title="Delete this import (asks first)">Delete</button></td></tr>`)}
+        <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-del-import=${s.taken_at} title="Delete this import (asks first)">Delete</button></td></tr>`)}
       </tbody></table></div>`
     : emptyState({ kind: "none", what: "imports", hint: "Export the Cash Shop list on meso.watch and press Import CSV." }), $("imports"));
 }

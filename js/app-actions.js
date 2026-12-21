@@ -39,37 +39,6 @@ export async function renderRanking() {
   ], host);
 }
 
-// ---------- money rates ----------
-async function rateDialog(taken_at, { title = "Money rate", isImport = false } = {}) {
-  const snap = state.snapshots.find((s) => s.taken_at === taken_at);
-  const last = newestRate(state.snapshots, "USD"), lastE = newestRate(state.snapshots, "EUR");
-  // entered per 1,000 meso, the way sellers list it (e.g. 0.02656942 EUR); kept as meso per 1 unit
-  const v = (n) => (n ? String(+(1000 / n).toPrecision(7)) : "");
-  const ok = await ask({
-    title,
-    ok: "Save",
-    cancel: isImport ? "Skip" : "Cancel",
-    text: "What do 1,000 meso sell for right now? Leave a box empty if you don't know. You can change it later under History.",
-    html: html`<div class="add-form__row">
-      <label class="field"><span class="field__label">$ per 1K meso</span><input class="input" name="usd" inputmode="decimal" value=${v(snap?.rates?.USD || last?.rate)} placeholder="e.g. 0.0285"></label>
-      <label class="field"><span class="field__label">€ per 1K meso</span><input class="input" name="eur" inputmode="decimal" value=${v(snap?.rates?.EUR || lastE?.rate)} placeholder="e.g. 0.02656942"></label></div>`,
-    note: "Use the price sellers ask for 1,000 meso (G2G and similar). It values what you paid and what your items are worth in real money, so you can see whether meso inflation ate a gain.",
-  });
-  if (!ok) return null;
-  const d = document.querySelector("dialog.ask");
-  const read = (n) => { const x = parseFloat(String(/** @type {any} */ (d).querySelector(`[name=${n}]`).value).replace(",", ".").replace(/[^\d.]/g, "")); return x > 0 ? 1000 / x : null; };
-  return { USD: read("usd"), EUR: read("eur") };
-}
-
-export async function setRates(taken_at) {
-  const rates = await rateDialog(taken_at);
-  if (!rates) return;
-  await api("/api/rates", { taken_at, rates });
-  state.snapshots.find((s) => s.taken_at === taken_at).rates = Object.fromEntries(Object.entries(rates).filter(([, x]) => x > 0));
-  toast("Money rate saved.", { tone: "good" });
-  renderAll();
-}
-
 // ---------- wiring ----------
 /** The bought-on date new items get: today, their crate's release (when known), or the date you set. */
 export function addDateFor(name) {

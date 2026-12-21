@@ -1,7 +1,6 @@
 /* MSClassic Cash Portfolio: only what is specific to this app. Everything else comes from /shared/design.
    Theme: the shared tokens, re-coloured after the classic MapleStory windows (orange title bars, cream panels,
    brown frames, gold meso) while keeping the shared layout, spacing and components. */
-:root { --frame-max: 1560px; }
 
 /* Colours: /shared/design/themes/maplestory.css (shared by every MapleStory app) */
 main { margin-top: var(--space-4); }

@@ -10,7 +10,7 @@ import { moveHolding } from "./core.js";
 import { $, ITEM_TYPE, api, change, history, saveSettings, setPref, state, today, when } from "./app-state.js";
 import { addDialog, quickAdd, removeHolding, renderPortfolio, setHolding } from "./app-portfolio.js";
 import { itemInfo, profileDialog, renderCrateFilter, renderCrates, renderHistory, renderMarket, shownNames } from "./app-market.js";
-import { renderAll, renderRanking, setRates, setView, syncAddDate } from "./app-actions.js";
+import { renderAll, renderRanking, setView, syncAddDate } from "./app-actions.js";
 
 export function bind() {
   initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
@@ -20,7 +20,6 @@ export function bind() {
   initFeedback();
   initPanels("cash-panels");
 
-  $("rate-btn").addEventListener("click", () => { const last = state.snapshots[state.snapshots.length - 1]; if (last) setRates(last.taken_at); });
   document.querySelectorAll(".cur-btn").forEach((b) => b.addEventListener("click", () => {
     // "Meso" hides real money (the rates and numbers stay); $ or € shows it in that currency
     if (/** @type {any} */ (b).dataset.cur === "off") setPref({ show_money: false });
@@ -166,8 +165,6 @@ export function bind() {
 
   // history
   $("imports").addEventListener("click", async (e) => {
-    const r = /** @type {any} */ (e.target).closest("[data-rate]");
-    if (r) return setRates(r.dataset.rate);
     const d = /** @type {any} */ (e.target).closest("[data-del-import]");
     if (d) {
       if (!(await ask({ title: "Delete this import?", text: `The prices and money rate of ${when(d.dataset.delImport)} are removed. Your portfolio stays.`, ok: "Delete import", tone: "danger" }))) return;

@@ -32,9 +32,8 @@ export function renderInfo() {
     : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
   const r = newestRate(state.snapshots, cur());
   $("rate-text").textContent = r
-    ? `${fmtPer1k(r.rate)} (set ${when(r.taken_at)})`
-    : `No ${cur()} rate yet: set one to see real money.`;
-  $("rate-btn").hidden = !last;
+    ? `${fmtPer1k(r.rate)} (from ${when(r.taken_at)})`
+    : `No ${cur()} rate yet: press Get meso price to see real money.`;
   // real money on or off: the numbers stay, only hidden
   document.body.classList.toggle("no-money", !showMoney());
   document.querySelectorAll(".cur-btn").forEach((x) => { const on = showMoney() ? /** @type {any} */ (x).dataset.cur === cur() : /** @type {any} */ (x).dataset.cur === "off"; x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
@@ -86,7 +85,7 @@ function renderSummary() {
     stat("Paid", meso(t.cost), "what you entered", "", full(t.cost)),
     stat("Gain in meso", signed(t.pl, meso), pct(t.plPct), tone(t.pl), full(t.pl)),
     ...(showMoney() ? [
-    stat(`Worth in ${cur()}`, money(t.valueFx), r ? fmtPer1k(r.rate) : "set a money rate"),
+    stat(`Worth in ${cur()}`, money(t.valueFx), r ? fmtPer1k(r.rate) : "press Get meso price"),
     stat(`Gain in ${cur()}`, money(t.plFx), t.costFx ? pct(t.plFx / t.costFx) : "needs a rate at buy time", tone(t.plFx),
       "Real money now minus what you paid in real money then."),
     stat("Meso vs money", infl == null ? "—" : pct(infl), oldest ? `since ${oldest.buyRate.taken_at.slice(0, 10)}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
