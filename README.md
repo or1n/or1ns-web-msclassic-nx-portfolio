@@ -123,3 +123,6 @@ MapleStory and all its art, sprites, icons and game data are by Nexon (originall
 
 Open source, and no credit is taken for any dataset. What the game client does not hold comes from players' sites, which belong to their makers. Cash Shop prices come from [cozy.markets](https://cozy.markets/) and [meso.watch](https://meso.watch/), crate data from [msclassicfashion.com](https://msclassicfashion.com/), the Meso price from [g2g.com](https://www.g2g.com/), and the shop listing from [nexon.com](https://www.nexon.com/maplestory/), all through the hub. Thank you.
 <!-- credits:end -->
+
+## Rules for changes
+Sections, front end, back end, database and safety follow [`shared/UI-RULES.md`](../../../shared/UI-RULES.md); this app's own rules are in its `AGENTS.md`.
