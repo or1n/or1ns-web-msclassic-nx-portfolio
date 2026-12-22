@@ -33,9 +33,10 @@ NX Portfolio: prices, summary tiles and the cash inventory reader. Character and
 
 <img src="docs/screenshots/nx-portfolio.png" width="900" alt="NX Portfolio">
 
-Wide screens: the same page at 2560 and 3840 wide.
+Wide screens: the same page at 2560 wide.
 
 <img src="docs/screenshots/nx-portfolio-2560.png" width="900" alt="NX Portfolio at 2560 wide">
+
 
 ## Features
 
