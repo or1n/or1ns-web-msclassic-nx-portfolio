@@ -11,12 +11,9 @@
 .stats .stat:first-child .stat__value { color: var(--ms-gold); }
 
 /* one tidy toolbar row: search grows, controls keep their size */
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-left: auto; }
-.toolbar--wide { margin-left: 0; width: 100%; }
 .search-box--grow { flex: 1 1 280px; }
-.search-box--grow .input { width: 100%; }
+.search-box--grow input { width: 100%; }
 .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.icon-btn--danger:hover { color: var(--bad); }
 
 /* the Inventory window is one big drop target */
 .inv { transition: outline-color var(--dur-hover) var(--ease); outline: 3px dashed transparent; outline-offset: 4px; }
@@ -39,22 +36,13 @@
 .item-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: inherit; text-decoration: none; }
 /* .item-icon size comes from the shared .pixel-icon (100 %, never scaled) */
 .item-icon--none { display: inline-grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: var(--text-xs); }
-.link-btn { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.link-btn:hover { color: var(--link); text-decoration: underline; }
 
 /* tables */
 .pf-table { --table-min: 1240px; }
 .table-wrap.mk .sort-table { --table-min: 900px; }
 .crate-table { --table-min: 1100px; }
-.input--num { width: 100%; text-align: right; }
 
 /* inputs inside the table look like the table: no box of their own, a faint underline says "you can edit this" */
-.cell-input { width: 100%; min-height: 2rem; padding: 0 var(--space-1); background: transparent; color: inherit; font: inherit; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 0; transition: border-color var(--dur-hover) var(--ease), background var(--dur-hover) var(--ease); }
-.cell-input:hover { border-bottom-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
-.cell-input:focus { outline: none; border-bottom: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-select.cell-input { cursor: pointer; appearance: none; padding-right: 1rem; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 0.45rem center, right 0.15rem center; background-size: 0.3rem 0.3rem; background-repeat: no-repeat; }
-select.cell-input option { background: var(--panel); color: var(--fg); }
-input[type="date"].cell-input::-webkit-calendar-picker-indicator { opacity: 0.5; cursor: pointer; }
 .bought { display: grid; gap: 2px; }
 
 /* amount: − value +, the wheel changes it while hovering */
@@ -70,13 +58,11 @@ input[type="date"].cell-input::-webkit-calendar-picker-indicator { opacity: 0.5;
 
 .empty-state { padding: var(--space-6) var(--space-5); text-align: center; border: 2px dashed var(--border); }
 .add-form { min-width: min(560px, 80vw); }
-.add-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
 
 /* item price history dialog */
 .item-info { display: grid; gap: var(--space-3); min-width: 0; }
 .item-info__head { display: flex; align-items: center; gap: var(--space-3); }
 .item-info__head .item-icon { --icon-box: 48px; }
-.stats--compact { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .item-info__chart { min-height: 220px; }
 
 /* real money hidden: the numbers stay, the parts are just not shown */
@@ -94,7 +80,6 @@ body.no-money .money-only { display: none !important; }
 .avatar--big { width: 104px; height: 104px; cursor: pointer; border: 2px dashed var(--accent); font-size: 2rem; }
 .avatar--big:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
 .profile-edit { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: center; }
-.profile-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .profile-chip { display: inline-flex; align-items: center; gap: var(--space-2); padding: 3px var(--space-3) 3px 3px; border: 1px solid var(--border); background: var(--panel-2); color: var(--fg); font: inherit; cursor: pointer; }
 .profile-chip:hover { border-color: var(--accent); }
 .profile-chip .avatar { width: 32px; height: 32px; }
@@ -104,13 +89,12 @@ body.no-money .money-only { display: none !important; }
 .topbar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-4); }
 .topbar #tabs { justify-self: center; }
 .topbar__actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: nowrap; }
-.tabs__divider { width: 1px; align-self: stretch; margin: var(--space-1) var(--space-2); background: var(--border); }
 @media (max-width: 1100px) { .topbar { grid-template-columns: 1fr auto; } .topbar #tabs { grid-column: 1 / -1; grid-row: 2; justify-self: start; } }
 .add-date-pick { width: auto; }
 
 /* one line per row: every item row has the same height; extra details live in tooltips */
 .one-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.item-cell > .link-btn { flex: 1 1 auto; }
+.item-cell > button { flex: 1 1 auto; }
 .note-dot { flex: 0 0 auto; color: var(--muted); font-size: var(--text-xs); }
 .crate-cell { flex-wrap: nowrap; }
 .bought { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 2px; }   /* the date under the choice: a narrower column */
@@ -134,7 +118,6 @@ body.no-money .money-only { display: none !important; }
 /* ranking */
 
 /* crate panels */
-.panel__title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
 /* chart series */
 .s-worth { --c: var(--accent); }

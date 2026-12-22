@@ -237,7 +237,7 @@ export async function addDialog(preset = "") {
       <label class="field"><span class="field__label">Item</span>
         <input class="input" name="name" list="all-items" value=${preset} placeholder="Type to search" autocomplete="off" required></label>
       <datalist id="all-items">${options}</datalist>
-      <div class="add-form__row">
+      <div class="ui-auto-grid ui-auto-grid--narrow">
         <label class="field"><span class="field__label">Amount</span><input class="input" name="qty" type="number" min="1" step="1" value="1"></label>
         <label class="field"><span class="field__label">Paid each (meso)</span><input class="input" name="paid" placeholder="e.g. 9.5M" inputmode="numeric"></label>
         <label class="field"><span class="field__label">Bought on</span><input class="input" name="date" type="date" value=${today()}></label>

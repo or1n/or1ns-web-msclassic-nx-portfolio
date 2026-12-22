@@ -33,6 +33,10 @@ NX Portfolio: prices, summary tiles and the cash inventory reader. Character and
 
 <img src="docs/screenshots/nx-portfolio.png" width="900" alt="NX Portfolio">
 
+Wide screens: the same page at 2560 and 3840 wide.
+
+<img src="docs/screenshots/nx-portfolio-2560.png" width="900" alt="NX Portfolio at 2560 wide">
+
 ## Features
 
 - **Start-up and loading.** Every wait shows what is read, the percent and the time left. Static game data (names, icons, lists) is kept in the shared cache with a version and refreshed in the background; prices, listings and your own data are never cached. A failed start shows an error banner with Retry. Price history, crate rates and the forecast load after the first paint with their own progress line.

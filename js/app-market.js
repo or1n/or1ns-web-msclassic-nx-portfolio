@@ -138,7 +138,7 @@ export function renderCrates() {
     const better = m.mesoCost != null ? chanceAtLeast(s, m.mesoCost) : null;
     const items = [...s.items].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     return html`<details class="tile-surface panel" id=${`crate-${c.id}`}>
-      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? itemIcon({ icon: c.icon, name: crateText(c) }, { size: 28 }) : ""}<span class="strong">${crateText(c)}</span>
+      <summary class="tile__head panel__head">${CHEV}<div class="cluster">${c.icon ? itemIcon({ icon: c.icon, name: crateText(c) }, { size: 28 }) : ""}<span class="strong">${crateText(c)}</span>
         <span class="small muted">${s.items.length} items · worth ${meso(s.ev)}${better != null ? ` · ${pct(better, 0).replace("+", "")} chance of more than its price` : ""}</span></div>
         <div class="panel__tools"><a class="small" href=${c.rates_url || c.source_url || ""} target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
           <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
@@ -234,7 +234,7 @@ export async function profileDialog({ create = !state.profile } = {}) {
     ok: create ? "Create" : "Save",
     cancel: create && !state.profiles.length ? "Later" : "Close",
     html: html`<div class="stack profile-form">
-      ${others.length ? html`<div><p class="small muted">Switch to</p><div class="profile-list">${others.map((x) => html`<button type="button" class="profile-chip" data-switch=${x.id}><span class="avatar">${avatarView(x, 32)}</span>${x.name}</button>`)}
+      ${others.length ? html`<div><p class="small muted">Switch to</p><div class="cluster">${others.map((x) => html`<button type="button" class="profile-chip" data-switch=${x.id}><span class="avatar">${avatarView(x, 32)}</span>${x.name}</button>`)}
         ${create ? "" : html`<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}</div></div>`
         : create ? "" : html`<button type="button" class="profile-chip profile-chip--new" data-new>+ New profile</button>`}
       <div class="profile-edit">
@@ -242,7 +242,7 @@ export async function profileDialog({ create = !state.profile } = {}) {
           <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
         <div class="stack">
           <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value=${p?.name || ""} maxlength="24" placeholder="e.g. Skid" required></label>
-          <div class="add-form__row">
+          <div class="ui-auto-grid ui-auto-grid--narrow">
             <label class="field"><span class="field__label">Real name <span class="muted">(optional)</span></span><input class="input" name="real_name" value=${p?.real_name || ""} maxlength="24"></label>
             <label class="field"><span class="field__label">Discord <span class="muted">(optional)</span></span><input class="input" name="discord" value=${p?.discord || ""} maxlength="40" placeholder="name.abc"></label>
           </div>

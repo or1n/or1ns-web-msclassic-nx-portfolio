@@ -6,8 +6,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="MapleStory Classic Cash Shop portfolio: what your cash items and crate items are worth in meso and in real money, from the prices the hub collects.">
 <title>MSClassic NX Portfolio</title>
-<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.46">
-<link rel="stylesheet" href="css/app.css?v=1.0.46">
+<script src="/shared/js/boot-prefs.js" data-lang="en" data-langs="en" data-theme="dark"></script>
+<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.47">
+<link rel="stylesheet" href="css/app.css?v=1.0.47">
 </head>
 <body>
 <div class="frame" data-nav="left">
@@ -73,7 +74,7 @@
             <button class="win-tab" type="button" role="tab" data-mode="crate" aria-selected="false" title="Your items grouped by crate, with totals per crate">By crate</button>
             <button class="win-tab" type="button" role="tab" data-mode="grid" aria-selected="false" title="Your items as an in-game inventory: icons with their amount">Grid</button>
           </div>
-          <div class="toolbar">
+          <div class="cluster cluster--push">
             <select id="grid-sort" class="select" aria-label="Sort the grid" title="Sort the grid" hidden>
               <option value="value">Most worth</option>
               <option value="pl">Most meso gain</option>
@@ -106,7 +107,7 @@
             <a id="read-charts" class="win-tab" href="/hub/jobs.html" title="Read the price charts of the items from cozy.markets with the MSClassic extension (job Item charts on the hub Jobs page)">Read charts</a></div>
         </div>
         <div class="tile__body stack">
-          <div class="toolbar toolbar--wide">
+          <div class="cluster cluster--full">
             <label class="search-box search-box--grow">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
               <input id="mk-search" class="input" type="search" placeholder="Search cash items" aria-label="Search cash items" autocomplete="off">
@@ -181,6 +182,6 @@
 
   <div id="site-footer"></div>
 </div>
-<script type="module" src="js/app.js?v=1.0.46"></script>
+<script type="module" src="js/app.js?v=1.0.47"></script>
 </body>
 </html>
