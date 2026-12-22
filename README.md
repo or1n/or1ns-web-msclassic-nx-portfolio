@@ -25,6 +25,14 @@ Track the Cash Shop items you hold: what they are worth now in meso and in euro,
 
 **Coding methods.** Portfolio maths and prices stay on the hub; the page keeps only what you entered, with undo and redo, and one suite loader.
 
+## Screenshots
+
+Dark theme, menu on the left, 1440 x 900. Personal data is covered with black boxes.
+
+NX Portfolio: prices, summary tiles and the cash inventory reader. Character and holdings are covered.
+
+<img src="docs/screenshots/nx-portfolio.png" width="900" alt="NX Portfolio">
+
 ## Features
 
 - **Start-up and loading.** Every wait shows what is read, the percent and the time left. Static game data (names, icons, lists) is kept in the shared cache with a version and refreshed in the background; prices, listings and your own data are never cached. A failed start shows an error banner with Retry. Price history, crate rates and the forecast load after the first paint with their own progress line.

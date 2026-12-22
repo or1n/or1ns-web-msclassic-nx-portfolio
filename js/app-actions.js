@@ -4,7 +4,6 @@ import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
-import { readCashCsv } from "./csv.js";
 import { buildSnapshot, cratesOf, newestRate, crateStart, performance } from "./core.js";
 import { $, api, avatarView, history, load, market, meso, pct, prefs, signed, state, today, tone } from "./app-state.js";
 import { renderInfo, renderPortfolio } from "./app-portfolio.js";

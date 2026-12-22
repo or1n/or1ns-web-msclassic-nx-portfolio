@@ -50,7 +50,7 @@ export const iconImg = (item) => itemIcon(item, { size: 32, cls: "pixel-icon" })
 export const SHOP = html`<img loading="lazy" decoding="async" class="shop-ico" src="assets/ui/cash-shop.png" alt="" width="28" height="28">`;
 /** A crate as its icon (name in the tooltip and for screen readers); Cash Shop items get a coin. */
 export const crateIcon = (c, size = 28) => (c
-  ? html`<span class="crate-ico" title=${crateLabel(c)}>${c.icon ? html`<img src=${c.icon} alt=${crateLabel(c)} width=${size} height=${size} loading="lazy">` : html`<span>${crateLabel(c).slice(0, 2)}</span>`}</span>`
+  ? html`<span class="crate-ico" title=${crateLabel(c)}>${c.icon ? itemIcon({ icon: c.icon, name: crateLabel(c) }, { size }) : html`<span>${crateLabel(c).slice(0, 2)}</span>`}</span>`
   : html`<span class="crate-ico crate-ico--shop" title="Cash Shop (not from a crate)" aria-label="Cash Shop">${SHOP}</span>`);
 export const TRASH = html`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg>`;
 export const CHEV = html`<span class="chev" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;

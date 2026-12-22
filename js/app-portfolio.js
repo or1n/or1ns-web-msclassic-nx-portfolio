@@ -130,7 +130,7 @@ function pfCell(c, r) {
 function groupCell(c, node, { open }) {
   const t = node.totals;
   switch (c.key) {
-    case "name": return html`<button type="button" class="tt-toggle" data-toggle-node=${node.id} aria-expanded=${String(open)} title=${`${open ? "Close" : "Open"} this crate`}>${TT_CHEV}${node.crate?.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${node.crate.icon} alt="" width="24" height="24">` : ""}<span class="tt-name">${node.name}</span></button>${releaseLabel(node.crate) ? html` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${releaseLabel(node.crate)}</span>` : ""}`;
+    case "name": return html`<button type="button" class="tt-toggle" data-toggle-node=${node.id} aria-expanded=${String(open)} title=${`${open ? "Close" : "Open"} this crate`}>${TT_CHEV}${node.crate?.icon ? itemIcon({ icon: node.crate.icon, name: crateLabel(node.crate) }, { size: 24 }) : ""}<span class="tt-name">${node.name}</span></button>${releaseLabel(node.crate) ? html` <span class="badge badge--info badge--sm badge--after" title="Release date of this crate">${releaseLabel(node.crate)}</span>` : ""}`;
     case "crate": return html`<span class="small muted">${node.children.length} ${node.children.length === 1 ? "line" : "lines"}</span>`;
     case "qty": return html`<span class="strong">${t.qty}</span>`;
     case "costTotal": return meso(t.cost);

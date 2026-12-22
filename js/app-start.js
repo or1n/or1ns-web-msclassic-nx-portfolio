@@ -29,7 +29,7 @@ async function pullFromHub(force) {
   const lastHub = state.snapshots.filter((s) => s.source === "cozy.markets").pop();
   if (lastHub && (lastHub.taken_at === taken || (!force && Date.parse(pl.newest) - Date.parse(lastHub.taken_at) < 30 * 60000))) return false;
   const snapshot = { taken_at: taken, source: "cozy.markets", rates: {}, items };
-  await api("/api/import", { snapshot, csv: "" });
+  await api("/api/import", { snapshot });
   state.snapshots.push({ ...snapshot });
   state.snapshots.sort((a, b) => a.taken_at.localeCompare(b.taken_at));
   return true;
@@ -74,11 +74,11 @@ function mountSource() {
 (async () => {
   bind();
   initShell({ appId: "nx", arrange: ["#view-inventory", "#view-history"], theme: false, cursor: false, themeKey: "theme", footer: {
-    about: "What your Cash Shop and crate items are worth, in meso and in real money. Prices come from cozy.markets (read by the Chrome extension) or from a meso.watch CSV you import.",
+    about: "What your Cash Shop and crate items are worth, in meso and in real money. Prices come from cozy.markets (read by the Chrome extension).",
     sources: [
       { name: "cozy.markets", url: "https://cozy.markets/items?sort=level&cat=Cash", used: "usual prices of every Cash item, read by the Chrome extension", ageFrom: "cozy" },
       { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", used: "crate contents, dates, NX prices and official rates" },
-      { name: "MesoWatch", url: "https://meso.watch/", used: "Cash Shop CSV export (you import it)" },
+      { name: "MesoWatch", url: "https://meso.watch/", used: "older price snapshots (its CSV export is no longer imported)" },
       { ...GAME_SOURCE, used: "Cash item names and icons. " + GAME_SOURCE.used },
     ],
     note: "MapleStory and all its art, sprites, icons and game data are by Nexon (originally Wizet). Not affiliated with Nexon. Money values use the rates you enter and are estimates.",

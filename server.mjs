@@ -183,10 +183,6 @@ async function api(req, res, url) {
     const db = await readHistory();
     db.snapshots = db.snapshots.filter((x) => x.taken_at !== snap.taken_at).concat(snap).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
     await writeAtomic(FILES.history, JSON.stringify(db, null, 2) + "\n");
-    if (typeof body.csv === "string" && body.csv) {
-      await mkdir(join(DATA, "imports"), { recursive: true });
-      await writeFile(join(DATA, "imports", `meso-watch-cash-${snap.taken_at.replace(/[:.]/g, "-")}.csv`), body.csv, "utf8");
-    }
     return send(res, 200, { ok: true, count: db.snapshots.length });
   }
   if (req.method === "POST" && p === "/api/rates") {

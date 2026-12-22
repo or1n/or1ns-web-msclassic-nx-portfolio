@@ -9,6 +9,7 @@ import { tableView } from "/shared/js/table-view.mjs";
 import { html, render, fresh, nothing, sty } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
+import { itemIcon } from "/shared/js/item-icon.mjs";
 import { latestPrices, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory, crateLabel, cratesOf, newestRate, itemSeries, crateStart } from "./core.js";
 import { $, CHEV, INFL, LEDGER, SHOP, adviceView, api, avatarView, crateIcon, fc, full, iconImg, inflAt, ins, market, me, meso, money, num0, pct, per1k, shortWindow, signed, state, tone, when } from "./app-state.js";
 import { MK_COLS, crateText, cur, itemByName, nxPer, quickAdd } from "./app-portfolio.js";
@@ -62,7 +63,7 @@ export function renderMarket() {
 export function renderCrateFilter() {
   const btn = (id, inner, label) => html`<button type="button" class=${`crate-pick__btn${state.mkCrate === id ? " is-active" : ""}`} data-crate=${id} aria-pressed=${String(state.mkCrate === id)} title=${label} aria-label=${label}>${inner}</button>`;
   fresh([btn("all", "All", "All crates and Cash Shop items"),
-    ...state.catalog.crates.map((c) => btn(c.id, c.icon ? html`<img loading="lazy" decoding="async" src=${c.icon} alt="" width="28" height="28">` : crateText(c).slice(0, 2), crateText(c))),
+    ...state.catalog.crates.map((c) => btn(c.id, c.icon ? itemIcon({ icon: c.icon, name: crateText(c) }, { size: 28 }) : crateText(c).slice(0, 2), crateText(c))),
     btn("shop", SHOP, "Cash Shop (not from a crate)")], $("mk-crate"));
 }
 
@@ -119,7 +120,7 @@ export function renderCrates() {
     const c = s.crate;
     const ratio = m.evFx != null && m.price ? m.evFx / m.price : null;
     return html`<tr>
-      <td><a class="item-cell" href=${`#crate-${c.id}`}>${c.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${c.icon} alt="" width="32" height="32">` : ""}<span><span class="strong">${crateText(c)}</span><br><span class="small muted" title=${c.window ? `UTC: ${c.window}` : ""}>${c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : ""}${c.window ? ` · ${shortWindow(c.window)}` : ""}</span></span></a></td>
+      <td><a class="item-cell" href=${`#crate-${c.id}`}>${c.icon ? itemIcon({ icon: c.icon, name: crateText(c) }, { size: 32 }) : ""}<span><span class="strong">${crateText(c)}</span><br><span class="small muted" title=${c.window ? `UTC: ${c.window}` : ""}>${c.price_nx ? `${c.price_nx.toLocaleString("en-US")} ${c.price_unit}` : ""}${c.window ? ` · ${shortWindow(c.window)}` : ""}</span></span></a></td>
       <td class="num">${s.items.length}</td>
       <td class="num strong" title="Expected meso from opening one: rate × price of every priced item">${meso(s.ev)}</td>
       <td class="num" title="Mesos of expected worth you get for 1,000 NX (worth of one ÷ NX price × 1,000)">${s.perNx == null ? "—" : nxPer1k(s.perNx)}</td>
@@ -137,7 +138,7 @@ export function renderCrates() {
     const better = m.mesoCost != null ? chanceAtLeast(s, m.mesoCost) : null;
     const items = [...s.items].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     return html`<details class="tile-surface panel" id=${`crate-${c.id}`}>
-      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? html`<img loading="lazy" decoding="async" class="item-icon" src=${c.icon} alt="" width="28" height="28">` : ""}<span class="strong">${crateText(c)}</span>
+      <summary class="tile__head panel__head">${CHEV}<div class="panel__title">${c.icon ? itemIcon({ icon: c.icon, name: crateText(c) }, { size: 28 }) : ""}<span class="strong">${crateText(c)}</span>
         <span class="small muted">${s.items.length} items · worth ${meso(s.ev)}${better != null ? ` · ${pct(better, 0).replace("+", "")} chance of more than its price` : ""}</span></div>
         <div class="panel__tools"><a class="small" href=${c.rates_url || c.source_url || ""} target="_blank" rel="noopener" title="Nexon's post">${c.rates_url ? "Nexon rates" : "Nexon post"}</a>
           <a class="small" href="https://msclassicfashion.com/en/mystery" target="_blank" rel="noopener" title="See the crate items on a character at MSClassic Fashion">Try on</a></div></summary>
