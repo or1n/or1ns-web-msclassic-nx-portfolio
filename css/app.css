@@ -3,7 +3,6 @@
    brown frames, gold meso) while keeping the shared layout, spacing and components. */
 
 /* Colours: /shared/design/themes/maplestory.css (shared by every MapleStory app) */
-main { margin-top: var(--space-4); }
 /* this app: its views are flex columns */
 :root { --view-display: flex; }
 .view.stack { flex-direction: column; gap: var(--space-4); }

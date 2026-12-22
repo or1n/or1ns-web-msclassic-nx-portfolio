@@ -1,10 +1,11 @@
 // Cash Portfolio page: state, saving and loading (split from app.js).
 import { keepPosition } from "/shared/js/keep-position.mjs";
-import { hub, hubGameItems, hubUrl } from "/shared/js/hub.mjs";
+import { hub, hubGameItems, hubOnline, hubUrl } from "/shared/js/hub.mjs";
 import { loadForecast } from "/shared/js/forecast.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { toast } from "/shared/js/feedback.mjs";
-import { html } from "/shared/js/view.mjs";
+import { html, draw, nothing } from "/shared/js/view.mjs";
+import { loadInto } from "/shared/js/lazy-section.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { createHistory } from "/shared/js/history.mjs";
 import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice } from "./core.js";
@@ -229,7 +230,21 @@ export async function load(profileId = null) {
   Object.assign(state.settings, s.settings || {});
   state.open = new Set(catalog.crates.map((c) => c.id).concat("shop"));
   L.done();   // the page can draw now; the rest loads after the first paint
-  loadHubHistory(); applyHubCrates(); loadAllForecast();
+  loadBackground();
+}
+/** The rest of the page (price history, crate rates, the forecast of every item) loads after the first paint, with its own line: what is read, percent, time left. */
+let bgLoad = /** @type {ReturnType<typeof loadInto> | null} */ (null);
+function loadBackground() {
+  bgLoad?.destroy();
+  const host = document.getElementById("nx-bg") || Object.assign(document.createElement("div"), { id: "nx-bg", className: "ui-lazy-status" }); host.hidden = false;
+  if (!host.isConnected) document.getElementById("source-bar")?.after(host);
+  bgLoad = loadInto(host, { label: "Loading price history, crate rates and forecast", load: async ({ progress }) => {
+    let n = 0; const t = (what, p) => p.then(() => progress(++n / 3, `Read ${what} (${n} of 3)`));
+    progress(0.02, "Asking the hub");
+    await Promise.all([t("price history", loadHubHistory()), t("crate rates", applyHubCrates()), t("the forecast", loadAllForecast())]);
+    if (!(await hubOnline())) throw new Error("the hub is off, so history, crate rates and the forecast are missing (your own imports still work)");
+    return true;
+  }, render: (_, el) => { draw(nothing, el); el.hidden = true; } });
 }
 
 // ---------- shared bits ----------

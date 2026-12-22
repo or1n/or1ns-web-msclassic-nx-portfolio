@@ -4,6 +4,8 @@ import { initShell } from "/shared/js/shell.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
 import { hubPriceList, hub, GAME_SOURCE } from "/shared/js/hub.mjs";
 import { toast } from "/shared/js/feedback.mjs";
+import { draw } from "/shared/js/view.mjs";
+import { errorBanner } from "/shared/js/data-states.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
 import { $, api, load, state } from "./app-state.js";
 import { cur } from "./app-portfolio.js";
@@ -91,6 +93,7 @@ function mountSource() {
     if (!state.profile) profileDialog({ create: true });
   } catch (e) {
     toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
+    const host = document.getElementById("source-bar"); if (host) draw(errorBanner({ message: "Could not load the portfolio", error: e, onRetry: () => location.reload() }), host);
   }
   addMathPanel({ render: () => mathPanelView("nx") });   // computed by the hub; the panel shows an error line when it is off
 })();

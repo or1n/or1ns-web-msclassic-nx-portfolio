@@ -89,12 +89,12 @@ export async function itemInfo(name) {
         ${stat(`Since ${series[0] ? series[0].t.slice(0, 10) : "first import"}`, first && last ? pct(last / first - 1, 0) : "—", tone(first && last ? last - first : 0))}
       </div>
       <div id="item-chart" class="item-info__chart"></div>
-      <p class="small muted">${series.length} ${series.length === 1 ? "import" : "imports"} with a price. Each CSV you import adds a point. <a href="https://meso.watch/" target="_blank" rel="noopener">Look it up on meso.watch</a> for its full sales history, or <a href="https://msclassicfashion.com/en" target="_blank" rel="noopener">try it on at MSClassic Fashion</a>.</p>
+      <p class="small muted">${series.length} ${series.length === 1 ? "import" : "imports"} with a price. Each price read adds a point. <a href="https://meso.watch/" target="_blank" rel="noopener">Look it up on meso.watch</a> for its full sales history, or <a href="https://msclassicfashion.com/en" target="_blank" rel="noopener">try it on at MSClassic Fashion</a>.</p>
     </div>`,
   });
   renderSeriesChart($("item-chart"), [
     { key: "price", name: "Typical price (meso)", cls: "s-worth", points: series.map((s) => ({ t: s.t, y: s.price })) },
-  ], { unit: "meso", digits: 0, empty: "No price yet: import a CSV." });
+  ], { unit: "meso", digits: 0, empty: "No price yet: let the extension read the Cash Shop list." });
   if (await done) quickAdd(name);
 }
 
@@ -219,7 +219,7 @@ export function renderHistory() {
         <td class="num">${s.rates?.USD ? `$${per1k(s.rates.USD).toPrecision(4)}` : "—"}</td><td class="num">${s.rates?.EUR ? `€${per1k(s.rates.EUR).toPrecision(4)}` : "—"}</td>
         <td class="cluster"><button class="btn btn--ghost btn--sm" type="button" data-del-import=${s.taken_at} title="Delete this import (asks first)">Delete</button></td></tr>`)}
       </tbody></table></div>`
-    : emptyState({ kind: "none", what: "imports", hint: "Export the Cash Shop list on meso.watch and press Import CSV." }), $("imports"));
+    : emptyState({ kind: "none", what: "imports", hint: "The Chrome extension reads the Cash Shop list from meso.watch into the hub." }), $("imports"));
 }
 
 // ---------- profiles ----------

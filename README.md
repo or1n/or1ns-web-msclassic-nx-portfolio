@@ -27,6 +27,8 @@ Track the Cash Shop items you hold: what they are worth now in meso and in euro,
 
 ## Features
 
+- **Start-up and loading.** Every wait shows what is read, the percent and the time left. Static game data (names, icons, lists) is kept in the shared cache with a version and refreshed in the background; prices, listings and your own data are never cached. A failed start shows an error banner with Retry. Price history, crate rates and the forecast load after the first paint with their own progress line.
+
 ### Summary
 
 The NX rate, items to let go, what the portfolio is worth now, what you paid, the gain in meso and in euro, and the meso against money change. All numbers come from the hub.

@@ -29,7 +29,7 @@ export function renderInfo() {
   const prices = latestPrices(market());
   $("last-import").textContent = last
     ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (${last.source || "meso.watch"})`
-    : "No CSV imported yet. Export the Cash Shop list on meso.watch and press Import CSV.";
+    : "No prices yet. The Chrome extension reads the Cash Shop list from meso.watch into the hub; press Get meso price after a read.";
   const r = newestRate(state.snapshots, cur());
   $("rate-text").textContent = r
     ? `${fmtPer1k(r.rate)} (from ${when(r.taken_at)})`
