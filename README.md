@@ -140,4 +140,4 @@ Open source, and no credit is taken for any dataset. What the game client does n
 <!-- credits:end -->
 
 ## Rules for changes
-Sections, front end, back end, database and safety follow [`shared/UI-RULES.md`](../../../shared/UI-RULES.md); this app's own rules are in its `AGENTS.md`.
+Sections, front end, back end, database and safety follow [`shared/UI-RULES.md`](../../../shared/UI-RULES.md).
