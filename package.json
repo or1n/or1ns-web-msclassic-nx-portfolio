@@ -1,1 +1,1 @@
-{ "type": "module", "name": "msclassic-cash-portfolio", "private": true, "scripts": { "start": "node server.mjs", "test": "node tests/portfolio.test.mjs", "catalog": "node scripts/build-catalog.mjs" } }
+{ "type": "module", "name": "msclassic-cash-portfolio", "private": true, "license": "Apache-2.0", "scripts": { "start": "node server.mjs", "test": "node tests/portfolio.test.mjs", "catalog": "node scripts/build-catalog.mjs" } }

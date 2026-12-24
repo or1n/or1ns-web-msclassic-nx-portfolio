@@ -1,34 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 815 376" width="815" height="376" role="img" aria-label="NX Portfolio: how it works" font-family="Segoe UI, system-ui, -apple-system, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 747 368" width="747" height="368" role="img" aria-label="NX Portfolio: how it works" font-family="Segoe UI, system-ui, -apple-system, Arial, sans-serif">
 <title>NX Portfolio: how it works</title>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7b4"/></marker></defs>
-<rect width="815" height="376" rx="14" fill="#0d1117"/>
+<rect width="747" height="368" rx="14" fill="#0d1117"/>
 <text x="30" y="36" fill="#f0f6fc" font-size="19" font-weight="700">NX Portfolio: how it works</text>
 <text x="30" y="58" fill="#8b949e" font-size="13">Lean state, cached snapshot history, instant adds</text>
 <path d="M249 158L301 158" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
 <path d="M520 158L572 158" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
-<path d="M678.5 188L678.5 234" fill="none" stroke="#8b949e" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="8 5" stroke-linecap="round" marker-end="url(#a)"/>
-<path d="M520 264L542 264L542 269L572 269" fill="none" stroke="#8b949e" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="8 5" stroke-linecap="round" marker-end="url(#a)"/>
-<path d="M249 269L271 269L271 264L301 264" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-start="url(#a)"/>
-<path d="M139.5 234L139.5 188" fill="none" stroke="#8b949e" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="8 5" stroke-linecap="round" marker-end="url(#a)"/>
+<path d="M520 256L572 256" fill="none" stroke="#8b949e" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="8 5" stroke-linecap="round" marker-end="url(#a)"/>
+<path d="M249 261L271 261L271 256L301 256" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-start="url(#a)"/>
+<path d="M139.5 226L139.5 188" fill="none" stroke="#8b949e" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="8 5" stroke-linecap="round" marker-end="url(#a)"/>
 <rect x="30" y="128" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
 <text x="42" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">NX Portfolio page</text>
 <text x="42" y="173" fill="#8b949e" font-size="12">row patching, no full rebuild</text>
-<rect x="30" y="234" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
-<text x="42" y="257" fill="#f0f6fc" font-size="13.5" font-weight="700">Meso and money value</text>
-<text x="42" y="279" fill="#8b949e" font-size="12">computed server-side in hub</text>
+<rect x="30" y="226" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="42" y="249" fill="#f0f6fc" font-size="13.5" font-weight="700">Meso and money value</text>
+<text x="42" y="271" fill="#8b949e" font-size="12">computed server-side in hub</text>
 <rect x="301" y="128" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
 <text x="313" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">Debounced atomic save</text>
 <text x="313" y="173" fill="#8b949e" font-size="12">temp file, then rename</text>
-<rect x="301" y="234" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
-<text x="313" y="257" fill="#f0f6fc" font-size="13.5" font-weight="700">Hub prices</text>
-<text x="313" y="279" fill="#8b949e" font-size="12">live market values, read-only</text>
-<rect x="572" y="128" width="213" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
-<text x="584" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">Lean state</text>
-<text x="584" y="173" fill="#8b949e" font-size="12">holdings in user data folder</text>
-<rect x="572" y="234" width="213" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
-<text x="584" y="257" fill="#f0f6fc" font-size="13.5" font-weight="700">Snapshot history</text>
-<text x="584" y="279" fill="#8b949e" font-size="12">cached, separate file</text>
-<rect x="30" y="313" width="14" height="12" rx="3" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/><text x="50" y="324" fill="#8b949e" font-size="11">Part of the app</text>
-<path d="M30 343h30" stroke="#9aa7b4" stroke-width="1.6" fill="none" marker-end="url(#a)"/><text x="68" y="346" fill="#8b949e" font-size="11">Data flow</text>
-<path d="M153.44 343h30" stroke="#8b949e" stroke-width="1.6" stroke-dasharray="8 5" stroke-linecap="round" fill="none" marker-end="url(#a)"/><text x="191.44" y="346" fill="#8b949e" font-size="11">Read only or optional</text>
+<rect x="301" y="226" width="219" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="313" y="249" fill="#f0f6fc" font-size="13.5" font-weight="700">Hub prices</text>
+<text x="313" y="271" fill="#8b949e" font-size="12">live market values, read-only</text>
+<rect x="572" y="128" width="145" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="584" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">Your holdings</text>
+<text x="584" y="173" fill="#8b949e" font-size="12">local JSON file</text>
+<rect x="572" y="226" width="145" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="584" y="249" fill="#f0f6fc" font-size="13.5" font-weight="700">Price history</text>
+<text x="584" y="271" fill="#8b949e" font-size="12">hub market history</text>
+<rect x="30" y="305" width="14" height="12" rx="3" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/><text x="50" y="316" fill="#8b949e" font-size="11">Part of the app</text>
+<path d="M30 335h30" stroke="#9aa7b4" stroke-width="1.6" fill="none" marker-end="url(#a)"/><text x="68" y="338" fill="#8b949e" font-size="11">Data flow</text>
+<path d="M153.44 335h30" stroke="#8b949e" stroke-width="1.6" stroke-dasharray="8 5" stroke-linecap="round" fill="none" marker-end="url(#a)"/><text x="191.44" y="338" fill="#8b949e" font-size="11">Read only or optional</text>
 </svg>

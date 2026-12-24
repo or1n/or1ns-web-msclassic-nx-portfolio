@@ -23,3 +23,4 @@ These sites belong to their makers; their data keeps their terms.
 - [nexon.com](https://www.nexon.com/maplestory/): crate contents, dates, NX prices and official rates
 
 Nexon's [MapleStory Classic news](https://www.nexon.com/maplestory/news/all?gameVersion=mscw) is read from its public feed for crate contents, sale dates, NX prices and crate art. Official rate posts: [45538](https://www.nexon.com/maplestory/general-post/45538) · [45659](https://www.nexon.com/maplestory/general-post/45659) · [46524](https://www.nexon.com/maplestory/general-post/46524) · [46331](https://www.nexon.com/maplestory/general-post/46331) · [48411](https://www.nexon.com/maplestory/general-post/48411).
+- [maplestory.io](https://maplestory.io/): item icons

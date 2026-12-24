@@ -51,20 +51,20 @@
       "nodes": [
         {
           "id": "n2",
-          "title": "Lean state",
+          "title": "Your holdings",
           "role": "component",
           "row": 0,
           "lines": [
-            "holdings in user data folder"
+            "local JSON file"
           ]
         },
         {
           "id": "n3",
-          "title": "Snapshot history",
+          "title": "Price history",
           "role": "component",
           "row": 1,
           "lines": [
-            "cached, separate file"
+            "hub market history"
           ]
         }
       ]
@@ -78,11 +78,6 @@
     {
       "from": "n1",
       "to": "n2"
-    },
-    {
-      "from": "n2",
-      "to": "n3",
-      "style": "optional"
     },
     {
       "from": "n4",
