@@ -241,7 +241,7 @@ export async function profileDialog({ create = !state.profile } = {}) {
         <label class="avatar avatar--big" title="Upload a picture of your character">${p ? avatarView(p, 96) : html`<span class="avatar__letter">+</span>`}
           <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/gif" hidden></label>
         <div class="stack">
-          <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value=${p?.name || ""} maxlength="24" placeholder="e.g. Skid" required></label>
+          <label class="field"><span class="field__label">In-game name</span><input class="input" name="name" value=${p?.name || ""} maxlength="24" placeholder="e.g. Your character" required></label>
           <div class="ui-auto-grid ui-auto-grid--narrow">
             <label class="field"><span class="field__label">Real name <span class="muted">(optional)</span></span><input class="input" name="real_name" value=${p?.real_name || ""} maxlength="24"></label>
             <label class="field"><span class="field__label">Discord <span class="muted">(optional)</span></span><input class="input" name="discord" value=${p?.discord || ""} maxlength="40" placeholder="name.abc"></label>

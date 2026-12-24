@@ -66,7 +66,7 @@ async function readProfiles() {
     const old = await readJsonFile(FILES.portfolio, null);
     db = { active: null, profiles: [] };
     if (old?.holdings?.length) {
-      const p = { id: "skid", name: "Skid", real_name: "Orin", discord: "orin.abc", avatar: null, created: new Date().toISOString(), prefs: {} };
+      const p = { id: "main", name: "Main", real_name: "", discord: "", avatar: null, created: new Date().toISOString(), prefs: {} };
       db.profiles.push(p);
       db.active = p.id;
       await mkdir(join(PDIR, p.id), { recursive: true });
