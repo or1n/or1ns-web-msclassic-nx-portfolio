@@ -26,7 +26,7 @@ export function bind() {
     else {
       setPref({ show_money: true });
       state.settings.currency = /** @type {any} */ (b).dataset.cur;
-      saveSettings().catch(() => {});
+      saveSettings().catch((e) => toast(`Setting not saved: ${e.message}`, { tone: "bad" }));
     }
     renderAll();
   }));
@@ -57,7 +57,7 @@ export function bind() {
     renderRanking();
   }));
   // amount: − and + buttons, and the mouse wheel over the box (saved once you stop scrolling)
-  let wheelTimer = null;
+  const wheelTimers = new Map();   // one per box, so scrolling a second box keeps the first one's change
   $("pf-table").addEventListener("click", (e) => {
     const s = /** @type {any} */ (e.target).closest("[data-step]");
     if (!s) return;
@@ -71,8 +71,9 @@ export function bind() {
     const input = box.querySelector("input");
     input.value = Math.max(0, (Number(input.value) || 0) + (e.deltaY < 0 ? 1 : -1));
     box.classList.add("is-changing");
-    clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => setHolding(box.dataset.id, "qty", input.value), 450);
+    const id = box.dataset.id;
+    clearTimeout(wheelTimers.get(id));
+    wheelTimers.set(id, setTimeout(() => { wheelTimers.delete(id); setHolding(id, "qty", input.value); }, 450));
   }, { passive: false });
   // Add item: go to Cash items and start typing
   $("add-btn").addEventListener("click", () => {
@@ -103,7 +104,12 @@ export function bind() {
     const rm = /** @type {any} */ (e.target).closest("[data-remove]");
     if (rm) removeHolding(rm.dataset.remove);
   });
-  pf.addEventListener("change", (e) => { const i = /** @type {any} */ (e.target).closest("[data-edit]"); if (i) setHolding(i.dataset.id, i.dataset.edit, i.value); });
+  pf.addEventListener("change", (e) => {
+    const i = /** @type {any} */ (e.target).closest("[data-edit]");
+    if (!i || setHolding(i.dataset.id, i.dataset.edit, i.value)) return;
+    const old = state.holdings.find((h) => h.id === i.dataset.id)?.[i.dataset.edit];   // refused: show the kept value again
+    i.value = old == null ? "" : i.dataset.edit === "buy_price" ? old.toLocaleString("en-US") : old;
+  });
   initReorder(pf, {
     row: "tr.tt-row--item", key: "key", enabled: () => !state.sort.column,
     onMove: (id, beforeId) => {
@@ -168,7 +174,7 @@ export function bind() {
     const d = /** @type {any} */ (e.target).closest("[data-del-import]");
     if (d) {
       if (!(await ask({ title: "Delete this import?", text: `The prices and money rate of ${when(d.dataset.delImport)} are removed. Your portfolio stays.`, ok: "Delete import", tone: "danger" }))) return;
-      await api("/api/delete-import", { taken_at: d.dataset.delImport });
+      try { await api("/api/delete-import", { taken_at: d.dataset.delImport }); } catch (err) { toast(`Not deleted: ${err.message}`, { tone: "bad" }); return; }
       state.snapshots = state.snapshots.filter((s) => s.taken_at !== d.dataset.delImport);
       toast("Import deleted.", { tone: "good" });
       renderAll();
@@ -187,4 +193,3 @@ export function bind() {
 
 // ---------- prices from the hub: the newest cozy.markets list of Cash items becomes an import ----------
 export const normName = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-/** Makes a snapshot from the hub's newest Cash price list (only items this app's catalog knows). force: even if a recent one exists. */

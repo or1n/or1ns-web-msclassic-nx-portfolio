@@ -11,7 +11,7 @@
 ## What it does
 
 - Values the items you hold in meso and euro against what you paid.
-- Compares crates by what they give back.
+- Compares crates by what they give back (the Crates tab is hidden at the moment).
 - Reads the Cash inventory from a window you share; nothing leaves your PC.
 
 Screenshots use sample inventory; holdings are covered; dark theme.
@@ -34,8 +34,8 @@ Wide screens: the same page at 2560 wide.
 | **Read the Cash inventory** | Open the Cash inventory in the game and let the page read it; the items it finds are matched on their game id. |
 | **Inventory** | Your holdings as lines, shown all together, by crate or as a grid: quantity, price paid, price now, worth, gain and gain in percent. Filter, undo and redo, add an item, or drag cash items in and drag rows to set your own order. |
 | **Cash items** | Every Cash Shop item with its newest price, ready to add to the inventory. |
-| **Crates compared** | Each crate's worth of one, per 1K NX and against its list price in euro, with its best item. The crate dates and rates come from the hub. |
-| **Ranking** | Every profile on this PC ranked on percentage gain, meso gain and biggest inventory, by total, month, week or day. |
+| **Crates compared** | Hidden at the moment (the tab is not shown). Each crate's worth of one, per 1K NX and against its list price in euro, with its best item. The crate dates and rates come from the hub. |
+| **Ranking** | Hidden at the moment (the tab is not shown). Every profile on this PC ranked on percentage gain, meso gain and biggest inventory, by total, month, week or day. |
 | **Portfolio over time** | Worth and paid over time in meso or money, total, per crate or per item, with the market drift shown so a gain is only real if it beats it. |
 | **Light theme** | The same tiles in the light theme. |
 | **Loader** | A ring with the percent, the time left, the page title and what is being read while the page starts. |
@@ -101,7 +101,8 @@ Wide screens: the same page at 2560 wide.
 
 - Portfolio maths and prices stay on the hub; the page keeps only what you entered, with undo and redo.
 - Editing redraws only the rows that changed; scroll, focus and caret stay where they were.
-- Saves are batched (350 ms and on tab hide).
+- Saves are batched (350 ms and on tab hide); a save over a newer one from another tab is refused.
+- Money values use the meso price reads the hub holds; old imports keep their own rates.
 
 </details>
 

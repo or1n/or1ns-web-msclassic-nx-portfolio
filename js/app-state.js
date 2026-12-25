@@ -8,11 +8,11 @@ import { html, draw, nothing } from "/shared/js/view.mjs";
 import { loadInto } from "/shared/js/lazy-section.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { createHistory } from "/shared/js/history.mjs";
-import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice } from "./core.js";
+import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice, parseMeso, mesoRateSnapshots } from "./core.js";
 import { mountInvCapture } from "./inv-capture.js";
-import { addHolding, cur, parseMeso, patchOwned, renderPortfolio } from "./app-portfolio.js";
-import { renderCrates, renderHistory, renderMarket } from "./app-market.js";
-import { renderAll, renderRanking } from "./app-actions.js";
+import { addHolding, cur } from "./app-portfolio.js";
+import { profileDialog } from "./app-market.js";
+import { renderAll } from "./app-actions.js";
 
 /** @param {string} id @returns {any} */
 export const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@ export const ITEM_TYPE = "application/x-cash-item";
 
 export const state = {
   catalog: null, snapshots: [], holdings: [], settings: { currency: "USD", nx_per_usd: 1000 },
-  profile: null, profiles: [], rankPeriod: "total",
+  profile: null, profiles: [], rankPeriod: "total", rev: 0,
   view: "inventory", sort: { column: null, dir: 1 }, group: false, open: new Set(), pfFilter: "",
   mkSort: { column: "price", dir: -1 }, mkFilter: "", mkCrate: "all", hist: "meso", crateSort: { column: "ev", dir: -1 },
 };
@@ -57,20 +57,30 @@ export const CHEV = html`<span class="chev" aria-hidden="true"><svg viewBox="0 0
 export const TT_CHEV = html`<span class="tt-chev" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M6 3.5 10.5 8 6 12.5"/></svg></span>`;
 
 // ---------- server ----------
-export async function api(path, body) {
-  const r = await fetch(BASE + path, body ? { method: "POST", headers: HEAD, body: JSON.stringify(body) } : { headers: HEAD });
+export async function api(path, body, { keepalive = false } = {}) {
+  const json = body ? JSON.stringify(body) : "";
+  // keepalive lets a save made while the page closes still arrive (browsers allow it for bodies under 64 KB)
+  const r = await fetch(BASE + path, body ? { method: "POST", headers: HEAD, body: json, keepalive: keepalive && new Blob([json]).size < 60000 } : { headers: HEAD });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || `Server answered ${r.status}`);
   return data;
 }
-const savePortfolio = () => (state.profile ? api("/api/portfolio", { profile: state.profile, holdings: state.holdings }) : Promise.resolve());
+// this tab's name and save counter: the server refuses a save over a newer one from another tab
+const WRITER = Math.random().toString(36).slice(2, 12);
+let saveSeq = 0;
+async function savePortfolio(closing = false) {
+  const profile = state.profile;
+  if (!profile) return;
+  const r = await api("/api/portfolio", { profile, holdings: state.holdings, rev: state.rev, writer: WRITER, seq: ++saveSeq }, { keepalive: closing });
+  if (state.profile === profile) state.rev = Math.max(state.rev, r.rev || 0);
+}
 export const me = () => state.profiles.find((p) => p.id === state.profile) || null;
 export const prefs = () => ({ show_money: true, view: "list", grid_sort: "value", add_date: "today", ...(me()?.prefs || {}) });
 export function setPref(patch) {
   const p = me();
   if (!p) return;
   p.prefs = { ...prefs(), ...patch };
-  api("/api/profiles", { action: "prefs", id: p.id, prefs: patch }).catch(() => {});
+  api("/api/profiles", { action: "prefs", id: p.id, prefs: patch }).catch((e) => toast(`Setting not saved: ${e.message}`, { tone: "bad" }));
 }
 export const showMoney = () => prefs().show_money;
 const avatarUrl = (p) => (p?.avatar ? `${BASE}/api/avatar/${encodeURIComponent(p.id)}/${p.avatar}` : null);
@@ -81,11 +91,11 @@ export const avatarView = (p, size = 28) => {
 /** A money rate is entered and shown per 1,000 meso (e.g. €0.0266); it is kept as meso per 1 unit. */
 export const per1k = (mesoPerUnit) => (mesoPerUnit ? 1000 / mesoPerUnit : null);
 export const fmtPer1k = (mesoPerUnit, c = cur()) => (mesoPerUnit ? `${CURRENCIES[c]}${per1k(mesoPerUnit).toPrecision(4)} per 1K meso` : "—");
-const saveNow = () => savePortfolio().catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
+const saveNow = (closing) => savePortfolio(closing).catch((e) => toast(`Not saved: ${e.message}`, { tone: "bad" }));
 // saving is off the critical path: the screen is drawn first, the write follows once the changes pause (and when the tab hides)
 /** @type {ReturnType<typeof setTimeout> | 0} */ let saveTimer = 0;
 const saveQuiet = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = 0; saveNow(); }, 350); };
-const flushSave = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveNow(); } };
+const flushSave = () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; saveNow(true); } };
 addEventListener("pagehide", flushSave);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
 
@@ -97,6 +107,11 @@ export const history = createHistory({
 });
 /** Record, change, save, redraw: the one way the inventory changes. */
 export function change(label, fn, key) {
+  if (!state.profile) {   // without a profile nothing can be saved: ask for one instead of pretending
+    toast("Make a profile to save your items.", { tone: "warn" });
+    profileDialog({ create: true });
+    return false;
+  }
   // the edit and its redraw run at once inside keepPosition (it calls them synchronously), which then puts the row
   // or the focused box back at the same spot in the viewport after the render settles
   void keepPosition(document.body, () => {
@@ -107,28 +122,36 @@ export function change(label, fn, key) {
     saveQuiet();
     renderAfterChange();
   }, { key });
+  return true;
 }
-// After an inventory change only the inventory and its totals are redrawn at once; the market table just updates its "You own" cells
-// (a full redraw of ~1000 rows cost most of a second), and the crate and history views follow when the browser is idle.
-/** @type {ReturnType<typeof setTimeout> | 0} */ let lateTimer = 0;
+// Only the view on screen is drawn (renderAll); a hidden one is drawn when it is opened.
+/** @type {ReturnType<typeof setTimeout> | 0} */ let ledgerTimer = 0;
 function renderAfterChange() {
   if (!state.catalog) return;
-  renderPortfolio();
-  if (state.mkSort.column === "owned" || !patchOwned()) renderMarket();
-  clearTimeout(lateTimer);
-  lateTimer = setTimeout(() => {
-    const run = () => { renderCrates(); renderHistory(); if (state.view === "ranking") renderRanking(); };
-    typeof requestIdleCallback === "function" ? requestIdleCallback(run, { timeout: 800 }) : run();
-  }, 60);
+  renderAll();
+  clearTimeout(ledgerTimer);
+  ledgerTimer = setTimeout(loadLedger, 800);   // the hub's ledger line follows the holdings
+}
+// the background answers arrive one by one: they share one redraw
+/** @type {ReturnType<typeof setTimeout> | 0} */ let drawTimer = 0;
+export function renderSoon() {
+  if (!drawTimer) drawTimer = setTimeout(() => { drawTimer = 0; renderAll(); }, 30);
 }
 export const saveSettings = () => api("/api/settings", state.settings);
 
+// The money rates: every meso price read the hub holds, as price-less imports.
+let MESO = [], mesoKey = "";
+export function setMesoRates(history) {
+  const list = mesoRateSnapshots(history), key = JSON.stringify(list.map((s) => [s.taken_at, s.rates]));
+  if (key === mesoKey) return;
+  mesoKey = key; MESO = list; marketMemo = null; renderSoon();
+}
 // Price history from the hub (cozy.markets sales and snapshots, meso.watch sold lists), as one synthetic import a day. Never saved with your imports.
 let HISTORY = [], marketMemo = null;
 export const market = () => {
-  if (!HISTORY.length) return state.snapshots;
-  const key = state.snapshots.length + ":" + HISTORY.length;
-  if (marketMemo?.key !== key) marketMemo = { key, list: [...state.snapshots, ...HISTORY].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) };
+  if (!HISTORY.length && !MESO.length) return state.snapshots;
+  const key = state.snapshots.length + ":" + HISTORY.length + ":" + MESO.length;
+  if (marketMemo?.key !== key || marketMemo.from !== state.snapshots) marketMemo = { key, from: state.snapshots, list: [...state.snapshots, ...HISTORY, ...MESO].sort((a, b) => a.taken_at.localeCompare(b.taken_at)) };
   return marketMemo.list;
 };
 // The hub (nexon.com sale and rates pages) is the authority on when each crate ran and what it can give, and at what rate.
@@ -142,19 +165,19 @@ async function applyHubCrates() {
       c.start_iso = (run.start || "").slice(0, 10) || c.start_iso; c.end_iso = (run.end || "").slice(0, 10) || null; c.hub = { rates_url: run.rates_url, sale_url: run.url };
       for (const it of run.items) { const m = c.items.find((x) => x.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === it.name.toLowerCase().replace(/[^a-z0-9]+/g, "")); if (m && it.rate != null) { m.rate = it.rate * 100; m.rate_source = it.rate_source || "nexon"; } }
     }
-    renderAll();
+    renderSoon();
   } catch { /* hub off: the catalog's own dates stay */ }
 }
 /** Drift the hub measured (per day), as a lookup from a time to the index level; null until the hub answers. */
 export let INFL = null;
 export const inflAt = (ms) => { if (!INFL?.days?.length) return null; const t = new Date(ms).toISOString().slice(0, 10); let v = INFL.days[0].index; for (const d of INFL.days) { if (d.t > t) break; v = d.index; } return v; };
 async function loadInflation() {
-  try { const r = await fetch("/api/inflation?best=1"); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderAll(); } } catch { /* hub off: no inflation line */ }
+  try { const r = await fetch("/api/inflation?best=1"); if (!r.ok) return; const j = await r.json(); if (j.best) { INFL = j.best; renderSoon(); } } catch { /* hub off: no inflation line */ }
 }
 /** Per item from the hub: worn (ClassicRank), sold ever, volume, NX rate, 30-day forecast and buy / hold / sell. */
 export let INS = new Map(), INS_META = null;
 async function loadInsights() {
-  try { const r = await fetch("/api/cash-insights"); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderAll(); } catch { /* hub off: no insight columns */ }
+  try { const r = await fetch("/api/cash-insights"); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderSoon(); } catch { /* hub off: no insight columns */ }
 }
 export const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
@@ -162,16 +185,16 @@ export const ins = (name) => INS.get(name) || null;
 export let LEDGER = null;
 async function loadLedger() {
   const hs = state.holdings.filter((h) => h.name && Number(h.qty) > 0).slice(0, 300);
-  if (!hs.length) { LEDGER = null; return; }
+  if (!hs.length) { LEDGER = null; renderSoon(); return; }
   try {
     const r = await fetch("/api/ledger/value", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ holdings: hs.map((h) => ({ name: String(h.name).slice(0, 200), qty: Number(h.qty), ...(/^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? { since: h.bought_at } : {}) })) }) });
     if (!r.ok) return;
-    LEDGER = await r.json(); renderAll();
+    LEDGER = await r.json(); renderSoon();
   } catch { /* hub off: only your imports are charted */ }
 }
 let FC = new Map();
 /** Forecast for every item: heavy, so it loads after the first paint and never blocks the loader. */
-function loadAllForecast() { return loadForecast({ all: true }, "").then((m) => { FC = m; renderAll(); }).catch(() => { /* hub off: no forecast column */ }); }
+function loadAllForecast() { return loadForecast({ all: true }, "").then((m) => { FC = m; renderSoon(); }).catch(() => { /* hub off: no forecast column */ }); }
 export const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 export const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 export function adviceView(x) {
@@ -187,9 +210,9 @@ async function loadHubHistory() {
     const r = await fetch("/api/history-batch?names=" + encodeURIComponent(names.join("|")));
     if (!r.ok) return;
     const { series } = await r.json(), days = new Map();
-    for (const [name, pts] of Object.entries(series || {})) for (const p of pts) { if (!days.has(p.t)) days.set(p.t, []); days.get(p.t).push({ name, typical: p.price, sales: p.n }); }
+    for (const [name, pts] of Object.entries(series || {})) for (const p of pts) { if (!days.has(p.t)) days.set(p.t, []); days.get(p.t).push({ name, typical: p.price }); }
     HISTORY = [...days.entries()].map(([d, items]) => ({ taken_at: d + "T12:00:00.000Z", source: "hub-history", synthetic: true, items, rates: {} }));
-    marketMemo = null; renderAll();
+    marketMemo = null; renderSoon();
   } catch { /* hub off: only your imports are used */ }
 }
 /** Cash item names and icons from the game client (hub game items, cash only): the client's spelling and its icon, matched by name. */
@@ -204,7 +227,7 @@ async function withGameCash(catalog) {
     const g = byName.get(String(it.name).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()); if (!g) continue;
     it.game_id = g.game_id; it.game_name = g.name; if (g.icon) { it.icon = hubUrl(g.icon); n++; }
   }
-  if (n) { marketMemo = null; renderAll(); }
+  if (n) { marketMemo = null; renderSoon(); }
 }
 export async function load(profileId = null) {
   // the portfolio comes lean (small, draws at once); the MB-sized import history rides in parallel and is cached by ETag
@@ -225,6 +248,7 @@ export async function load(profileId = null) {
   state.profiles = s.profiles || [];
   state.profile = s.profile;
   state.holdings = mergeStacks(s.holdings);
+  state.rev = s.rev || 0;
   // lines saved before stacking existed are combined once (amounts added up, nothing lost)
   if (state.holdings.length !== s.holdings.length) saveQuiet();
   Object.assign(state.settings, s.settings || {});
@@ -254,10 +278,13 @@ function mountCapture() {
   /** @type {any} */ (window).__invCapture = mountInvCapture(host, {
     items: state.catalog.items, holdings: () => state.holdings, moreItems: async () => { try { const j = await hub("/api/items?site_category=Cash&limit=20000&fields=name,site_category,site_sub,icon_url"); return (j.items || j).filter((x) => x.site_category === "Cash" && x.icon_url).map((x) => ({ name: x.name, icon: x.icon_url, pet: x.site_sub === "Pet" })); } catch { return []; } },
     priceOn: (n, d) => priceOn(market(), n, d), dateForPrice: (n, p) => dateForPrice(market(), n, p),
-    onAdd: ({ name, qty, price, date }) => change(`add ${qty} ${name} from the game`, () => {
-      const paid = parseMeso(price || ""), day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
-      const id = addHolding({ name, qty, buy_price: paid ?? priceOn(market(), name, day) ?? null, bought_at: day });
-      const h = state.holdings.find((x) => x.id === id); if (h) { h.price_set = paid != null; h.date_set = !!date; }
-    }),
+    onAdd: ({ name, qty, price, date }) => {
+      const paid = parseMeso(price || "");
+      if (paid == null && String(price || "").trim()) { toast(`"${price}" is not a meso amount. Type it like 9.5M or 250K.`, { tone: "warn" }); return; }
+      change(`add ${qty} ${name} from the game`, () => {
+        const day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
+        addHolding({ name, qty, buy_price: paid ?? priceOn(market(), name, day) ?? null, bought_at: day, price_set: paid != null, date_set: !!date });
+      });
+    },
   });
 }

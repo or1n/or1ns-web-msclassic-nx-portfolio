@@ -7,7 +7,7 @@ import { toast } from "/shared/js/feedback.mjs";
 import { draw } from "/shared/js/view.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
 import { addMathPanel, mathPanelView } from "/shared/js/math-logic.mjs";
-import { $, api, load, state } from "./app-state.js";
+import { $, api, load, setMesoRates, state } from "./app-state.js";
 import { cur } from "./app-portfolio.js";
 import { profileDialog, renderCrateFilter } from "./app-market.js";
 import { renderAll } from "./app-actions.js";
@@ -47,6 +47,7 @@ function mountMesoBar() {
     thresholds: { freshH: 6, agingH: 48 },
     load: async () => {
       const r = await hub("/api/meso-prices", { ttl: 0 });
+      setMesoRates(r.history);
       const rows = r.latest || [];
       const note = rows.length ? rows.map((x) => "1000 mesos = " + x.per_1k + " " + x.currency).join(" · ") : "";
       return { capturedAt: rows.map((x) => x.captured_at).sort().pop() || null, count: null, note };
@@ -85,14 +86,15 @@ function mountSource() {
   } });
   try {
     await load();
-    await pullFromHub(false);
-    mountSource();
     document.querySelectorAll(".cur-btn").forEach((x) => { const on = /** @type {any} */ (x).dataset.cur === cur(); x.classList.toggle("is-active", on); x.setAttribute("aria-pressed", String(on)); });
     renderCrateFilter();
     renderAll();
     if (!state.profile) profileDialog({ create: true });
+    mountSource();
+    // drawn first; the newest hub price list is saved after, and its failure does not take the page down
+    pullFromHub(false).then((added) => { if (added) renderAll(); }).catch((e) => toast(`New prices not saved: ${e.message}`, { tone: "bad" }));
   } catch (e) {
-    toast(`Could not load: ${e.message}. Is the server running (npm start)?`, { tone: "bad", timeout: 0 });
+    toast(`Could not load: ${e.message}. Is the MSClassic hub running?`, { tone: "bad", timeout: 0 });
     const host = document.getElementById("source-bar"); if (host) draw(errorBanner({ message: "Could not load the portfolio", error: e, onRetry: () => location.reload() }), host);
   }
   addMathPanel({ render: () => mathPanelView("nx") });   // computed by the hub; the panel shows an error line when it is off

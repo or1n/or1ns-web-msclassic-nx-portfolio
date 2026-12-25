@@ -6,12 +6,14 @@
 import { createServer } from "node:http";
 import { shield } from "../../../shared/node/guard.mjs";
 import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
-import { mkdir, writeFile, stat } from "node:fs/promises";
+import { mkdir, writeFile, stat, rename } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { send, sendFast, readJson, serveFile, guard, isSharedAsset } from "../../../shared/node/http.mjs";
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 import { createBuildToken } from "../../../shared/node/build-token.mjs";
+import { existsSync } from "node:fs";
+import { num, str, cleanHoldings, cleanItems, checkSave, withLock } from "./lib/clean.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
@@ -20,31 +22,12 @@ const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "port
 const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || 8770;   // inside the hub: the hub's port (its guard checks the Host)
 const HEADER = "x-cash-app";
 
-const num = (v, { min = 0, max = 1e15 } = {}) => {
-  if (v === "" || v == null) return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= min && n <= max ? n : null;
-};
-const str = (v, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function cleanRates(r) {
   const out = {};
   for (const k of ["USD", "EUR"]) { const n = num(r?.[k], { min: 0.000001 }); if (n) out[k] = n; }
   return out;
-}
-
-function cleanHolding(h, i) {
-  return {
-    id: str(h.id, 40) || `h${Date.now().toString(36)}${i}`,
-    name: str(h.name),
-    qty: num(h.qty, { min: 0, max: 1e7 }) ?? 1,
-    buy_price: num(h.buy_price),
-    bought_at: h.bought_at === "release" || DATE.test(h.bought_at) ? h.bought_at : null,
-    crate: str(h.crate, 40) || null,
-    note: str(h.note, 500),
-    order: num(h.order, { min: 0, max: 1e7 }) ?? i,
-  };
 }
 
 // ---------- profiles: one portfolio per in-game name, each with an optional picture ----------
@@ -90,6 +73,9 @@ async function readHistory() {
   return { snapshots: Array.isArray(db.snapshots) ? db.snapshots : [] };
 }
 
+// compact: the file grows with every import and is rewritten whole
+const writeHistory = (db) => writeAtomic(FILES.history, JSON.stringify(db) + "\n");
+
 const SNAP = { stamp: null, body: "", pre: null };
 async function api(req, res, url) {
   const { pathname: p } = url;
@@ -108,10 +94,11 @@ async function api(req, res, url) {
     const [history, portfolio, settings] = await Promise.all([
       lean ? { snapshots: [] } : readHistory(), prof ? readJsonFile(portfolioFile(prof.id), { holdings: [] }) : { holdings: [] }, readJsonFile(FILES.settings, {}),
     ]);
-    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], settings, profiles: db.profiles, profile: prof?.id || null });
+    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], rev: portfolio.rev || 0, settings, profiles: db.profiles, profile: prof?.id || null });
   }
   if (req.method === "POST" && p === "/api/profiles") {
     const body = await readJson(req);
+    return await withLock("profiles", async () => {
     const db = await readProfiles();
     const find = (id) => db.profiles.find((x) => x.id === id);
     if (body.action === "create" || body.action === "rename") {
@@ -123,7 +110,7 @@ async function api(req, res, url) {
       if (body.action === "rename") { const x = find(body.id); if (!x) return send(res, 404, { error: "No such profile" }); Object.assign(x, { name }, extra); }
       else {
         let id = slugId(name) || "player", n = 2;
-        while (find(id)) id = `${slugId(name) || "player"}-${n++}`;
+        while (find(id) || existsSync(join(PDIR, id))) id = `${slugId(name) || "player"}-${n++}`;
         db.profiles.push({ id, name, ...extra, avatar: null, created: new Date().toISOString(), prefs: cleanPrefs() });
         await mkdir(join(PDIR, id), { recursive: true });
         await writeAtomic(portfolioFile(id), JSON.stringify({ holdings: [] }, null, 2) + "\n");
@@ -140,16 +127,18 @@ async function api(req, res, url) {
       // the profile leaves the list; its folder is kept on disk (renamed), so nothing is lost by a mistake
       const x = find(body.id);
       if (!x) return send(res, 404, { error: "No such profile" });
+      // the folder moves first: if that fails the profile stays listed and the error is reported
+      await rename(join(PDIR, x.id), join(PDIR, `_removed-${x.id}-${Date.now()}`)).catch((e) => { if (e.code !== "ENOENT") throw e; });
       db.profiles = db.profiles.filter((y) => y !== x);
       if (db.active === x.id) db.active = db.profiles[0]?.id || null;
-      const { rename } = await import("node:fs/promises");
-      await rename(join(PDIR, x.id), join(PDIR, `_removed-${x.id}-${Date.now()}`)).catch(() => {});
     } else return send(res, 400, { error: "Unknown action" });
     await saveProfiles(db);
     return send(res, 200, { ok: true, profiles: db.profiles, active: db.active });
+    });
   }
   if (req.method === "POST" && p === "/api/avatar") {
     const body = await readJson(req);
+    return await withLock("profiles", async () => {
     const db = await readProfiles();
     const x = db.profiles.find((y) => y.id === body.id);
     if (!x) return send(res, 404, { error: "No such profile" });
@@ -163,6 +152,7 @@ async function api(req, res, url) {
     x.avatar = `${file}?v=${Date.now().toString(36)}`;
     await saveProfiles(db);
     return send(res, 200, { ok: true, avatar: x.avatar });
+    });
   }
   if (req.method === "GET" && p.startsWith("/api/avatar/")) {
     const [id, file] = p.slice("/api/avatar/".length).split("/");
@@ -179,38 +169,52 @@ async function api(req, res, url) {
     const body = await readJson(req);
     const s = body.snapshot;
     if (!s || !Array.isArray(s.items) || typeof s.taken_at !== "string") return send(res, 400, { error: "Bad snapshot" });
-    const snap = { taken_at: s.taken_at, source: ["meso.watch", "cozy.markets"].includes(s.source) ? s.source : "meso.watch", rates: cleanRates(s.rates), items: s.items.slice(0, 5000) };
-    const db = await readHistory();
-    db.snapshots = db.snapshots.filter((x) => x.taken_at !== snap.taken_at).concat(snap).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
-    await writeAtomic(FILES.history, JSON.stringify(db, null, 2) + "\n");
-    return send(res, 200, { ok: true, count: db.snapshots.length });
+    const snap = { taken_at: s.taken_at, source: ["meso.watch", "cozy.markets"].includes(s.source) ? s.source : "meso.watch", rates: cleanRates(s.rates), items: cleanItems(s.items) };
+    return await withLock("history", async () => {
+      const db = await readHistory();
+      db.snapshots = db.snapshots.filter((x) => x.taken_at !== snap.taken_at).concat(snap).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+      await writeHistory(db);
+      return send(res, 200, { ok: true, count: db.snapshots.length });
+    });
   }
   if (req.method === "POST" && p === "/api/rates") {
     // set or change the money rates of one import afterwards
     const body = await readJson(req);
-    const db = await readHistory();
-    const s = db.snapshots.find((x) => x.taken_at === body.taken_at);
-    if (!s) return send(res, 404, { error: "No import at that time" });
-    s.rates = cleanRates(body.rates);
-    await writeAtomic(FILES.history, JSON.stringify(db, null, 2) + "\n");
-    return send(res, 200, { ok: true });
+    return await withLock("history", async () => {
+      const db = await readHistory();
+      const s = db.snapshots.find((x) => x.taken_at === body.taken_at);
+      if (!s) return send(res, 404, { error: "No import at that time" });
+      s.rates = cleanRates(body.rates);
+      await writeHistory(db);
+      return send(res, 200, { ok: true });
+    });
   }
   if (req.method === "POST" && p === "/api/delete-import") {
     const body = await readJson(req);
-    const db = await readHistory();
-    const before = db.snapshots.length;
-    db.snapshots = db.snapshots.filter((x) => x.taken_at !== body.taken_at);
-    await writeAtomic(FILES.history, JSON.stringify(db, null, 2) + "\n");
-    return send(res, 200, { ok: true, removed: before - db.snapshots.length });
+    return await withLock("history", async () => {
+      const db = await readHistory();
+      const before = db.snapshots.length;
+      db.snapshots = db.snapshots.filter((x) => x.taken_at !== body.taken_at);
+      await writeHistory(db);
+      return send(res, 200, { ok: true, removed: before - db.snapshots.length });
+    });
   }
   if (req.method === "POST" && p === "/api/portfolio") {
     const body = await readJson(req);
     if (!Array.isArray(body.holdings)) return send(res, 400, { error: "Bad portfolio" });
     const db = await readProfiles();
     if (!db.profiles.some((x) => x.id === body.profile)) return send(res, 400, { error: "Pick or create a profile first" });
-    const holdings = body.holdings.slice(0, 5000).map(cleanHolding).filter((h) => h.name);
-    await writeAtomic(portfolioFile(body.profile), JSON.stringify({ holdings }, null, 2) + "\n");
-    return send(res, 200, { ok: true, count: holdings.length });
+    const holdings = cleanHoldings(body.holdings);
+    const writer = str(body.writer, 40), seq = num(body.seq) ?? 0;
+    return await withLock(`portfolio:${body.profile}`, async () => {
+      const stored = await readJsonFile(portfolioFile(body.profile), { holdings: [] });
+      const verdict = checkSave(stored, { rev: body.rev, writer, seq });
+      if (verdict === "conflict") return send(res, 409, { error: "This inventory was changed in another window: reload the page" });
+      if (verdict === "old") return send(res, 200, { ok: true, rev: stored.rev || 0 });
+      const rev = (stored.rev || 0) + 1;
+      await writeAtomic(portfolioFile(body.profile), JSON.stringify({ rev, writer, seq, holdings }, null, 2) + "\n");
+      return send(res, 200, { ok: true, count: holdings.length, rev });
+    });
   }
   if (req.method === "POST" && p === "/api/settings") {
     const body = await readJson(req);
@@ -237,7 +241,8 @@ export const handler = async (req, res) => {
     if (url.pathname === "/__pid") { res.writeHead(200, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ pid: process.pid, name: "cash" })); }
     if (url.pathname.startsWith("/api/storage") && await storageRoutes(req, res, url.pathname, STORE, { send: (r, st, b) => send(r, st, b), readJson })) return;
     if (url.pathname.startsWith("/api/")) return await api(req, res, url);
-    if (url.pathname.startsWith("/data/")) { return await serveFile(res, DATA, decodeURIComponent(url.pathname.slice(6))); }
+    // only the catalog: history, portfolio and settings in that folder are never served as files
+    if (url.pathname.startsWith("/data/")) { return url.pathname === "/data/catalog.json" ? await serveFile(res, DATA, "catalog.json") : send(res, 403, "Forbidden", "text/plain; charset=utf-8"); }
     if (url.pathname.startsWith("/shared/")) {
       const rel = decodeURIComponent(url.pathname.slice("/shared/".length));
       if (!isSharedAsset(rel) && rel !== "apps.json") return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
@@ -245,7 +250,6 @@ export const handler = async (req, res) => {
     }
     let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "");
     if (!rel || rel.endsWith("/")) rel += "index.html";
-    if (/^data\/(history|portfolio|settings|profiles)\.json$|^data\/(imports|logs|raw|profiles)\//.test(rel)) return send(res, 403, "Forbidden", "text/plain; charset=utf-8");
     return await serveFile(res, ROOT, rel);
   } catch (err) {
     if (err.code === "ENOENT") return send(res, 404, "Not found", "text/plain; charset=utf-8");

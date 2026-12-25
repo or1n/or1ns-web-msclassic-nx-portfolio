@@ -8,19 +8,19 @@ import { treeTableView } from "/shared/js/tree-table.mjs";
 import { html, fresh, draw, nothing } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
-import { CURRENCIES, latestPrices, valueRows, totals, byCrate, sortHoldingRows, crateLabel, cratesOf, newestRate, crateStart, releaseLabel, priceOn, dateForPrice } from "./core.js";
+import { CURRENCIES, latestPrices, valueRows, totals, byCrate, sortHoldingRows, crateLabel, cratesOf, newestRate, crateStart, releaseLabel, priceOn, dateForPrice, parseMeso } from "./core.js";
 import { $, INS, INS_META, TRASH, TT_CHEV, adviceView, avatarView, change, crateIcon, fc, fmtPer1k, full, history, iconImg, ins, market, me, meso, money, num0, pct, prefs, showMoney, signed, state, today, tone, when } from "./app-state.js";
-import { ownedCell } from "./app-market.js";
 import { addDateFor } from "./app-actions.js";
 
 export function itemByName(name) { return state.catalog.items.find((i) => i.name === name); }
 // the release date is its own parameter (shown as a tag), so a date in brackets is dropped from the name: "Mystery Fashion Crate (Nov 18)" -> "Mystery Fashion Crate"
 export function crateText(c) { return crateLabel(c).replace(/ *[(][A-Za-z]+[.]? [0-9]{1,2}[)]/, "").replace(/, *[A-Za-z]+[.]? [0-9]{1,2}[)]/, ")").trim(); }
 export const cur = () => state.settings.currency;
+export { parseMeso };
 export const nxPer = () => (cur() === "EUR" ? state.settings.nx_per_eur || eurNxFromUsd() : state.settings.nx_per_usd || 1000);
 function eurNxFromUsd() {
   // without your own NX-per-euro figure, use the dollar figure and your two meso rates
-  const u = newestRate(state.snapshots, "USD"), e = newestRate(state.snapshots, "EUR");
+  const u = newestRate(market(), "USD"), e = newestRate(market(), "EUR");
   return u && e ? (state.settings.nx_per_usd || 1000) * (e.rate / u.rate) : null;
 }
 
@@ -30,7 +30,7 @@ export function renderInfo() {
   $("last-import").textContent = last
     ? `Last import ${when(last.taken_at)} · ${prices.size} items priced (${last.source || "meso.watch"})`
     : "No prices yet. The Chrome extension reads the Cash Shop list from meso.watch into the hub; press Get meso price after a read.";
-  const r = newestRate(state.snapshots, cur());
+  const r = newestRate(market(), cur());
   $("rate-text").textContent = r
     ? `${fmtPer1k(r.rate)} (from ${when(r.taken_at)})`
     : `No ${cur()} rate yet: press Get meso price to see real money.`;
@@ -73,7 +73,7 @@ function pfRows() {
 function renderSummary() {
   const rows = valueRows(state.holdings, state.catalog, market(), cur());
   const t = totals(rows);
-  const r = newestRate(state.snapshots, cur());
+  const r = newestRate(market(), cur());
   const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
   const oldest = rows.filter((x) => x.buyRate).sort((a, b) => a.buyRate.taken_at.localeCompare(b.buyRate.taken_at))[0];
   const stat = (label, value, note = "", cls = "", tip = "") => html`<div class="stat" title=${tip || nothing}><div class="stat__label">${label}</div><div class=${`stat__value ${cls}`}>${value}</div>${note ? html`<div class="stat__note">${note}</div>` : ""}</div>`;
@@ -86,7 +86,7 @@ function renderSummary() {
     stat("Gain in meso", signed(t.pl, meso), pct(t.plPct), tone(t.pl), full(t.pl)),
     ...(showMoney() ? [
     stat(`Worth in ${cur()}`, money(t.valueFx), r ? fmtPer1k(r.rate) : "press Get meso price"),
-    stat(`Gain in ${cur()}`, money(t.plFx), t.costFx ? pct(t.plFx / t.costFx) : "needs a rate at buy time", tone(t.plFx),
+    stat(`Gain in ${cur()}`, money(t.plFx), t.plFxPct != null ? pct(t.plFxPct) : "needs a rate at buy time", tone(t.plFx),
       "Real money now minus what you paid in real money then."),
     stat("Meso vs money", infl == null ? "—" : pct(infl), oldest ? `since ${oldest.buyRate.taken_at.slice(0, 10)}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
       infl > 0 ? "is-down" : infl < 0 ? "is-up" : "", "How many more meso one unit of money buys now than at your oldest purchase."),
@@ -194,36 +194,37 @@ function renderGrid(host, rows) {
   </div>`, host);
 }
 
+/** false when the value was refused and nothing changed */
 export function setHolding(id, field, raw) {
   const h = state.holdings.find((x) => x.id === id);
-  if (!h) return;
+  if (!h) return false;
+  if (field === "buy_price" && String(raw).trim() && parseMeso(raw) == null) { toast(`"${raw}" is not a meso amount. Type it like 9.5M or 250K.`, { tone: "warn" }); return false; }
+  if (field === "qty" && !Number.isFinite(Number(raw))) { toast(`"${raw}" is not an amount.`, { tone: "warn" }); return false; }
   const what = { qty: "amount", buy_price: "price paid", bought_at: "date", bought_mode: "date" }[field];
-  change(`${what} of ${h.name}`, () => {
+  return change(`${what} of ${h.name}`, () => {
     const x = state.holdings.find((y) => y.id === id);
     if (field === "qty") x.qty = Math.max(0, Math.round(Number(raw) || 0));
-    else if (field === "bought_mode") x.bought_at = raw === "release" ? "release" : today();
-    else if (field === "buy_price") { x.buy_price = parseMeso(raw); x.price_set = x.buy_price != null; if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) x.bought_at = d; } }
-    else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) x.buy_price = Math.round(v); } }
+    else if (field === "bought_mode") { x.bought_at = raw === "release" ? "release" : today(); x.date_set = raw === "release"; x.price_set ??= x.buy_price != null; }
+    else if (field === "buy_price") { x.buy_price = parseMeso(raw); x.price_set = x.buy_price != null; x.date_set ??= x.bought_at != null;   // older lines: what is there counts as typed
+      if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) x.bought_at = d; } }
+    else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; x.price_set ??= x.buy_price != null; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) x.buy_price = Math.round(v); } }
   }, id);   // you only need to remember one of the two: the price paid gives the day it cost that, the day gives that day's price
 }
 
-/** "9.5M", "250k", "1,200,000" -> meso; "" -> null */
-export function parseMeso(raw) {
-  const s = String(raw ?? "").trim().replace(/,/g, "").replace(/\s*meso$/i, "");
-  if (!s) return null;
-  const m = s.match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/i);
-  if (!m) return null;
-  return Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1));
-}
-
-export function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crate = null, note = "" }) {
-  // an item of a crate that is not released yet cannot have been bought
+/** An item of a crate that is not released yet cannot have been bought: says so and returns true. */
+function unreleased(name, crate) {
   const cr = crate ? state.catalog.crates.find((c) => c.id === crate) : cratesOf(state.catalog, name)[0];
   const start = cr ? crateStart(cr) : null;
-  if (start && start > today()) { toast(`${name} is from ${crateLabel(cr)}, released ${start}: not added yet.`, { tone: "warn" }); return null; }
+  if (!start || start <= today()) return false;
+  toast(`${name} is from ${crateLabel(cr)}, released ${start}: not added yet.`, { tone: "warn" });
+  return true;
+}
+
+export function addHolding({ name, qty = 1, buy_price = null, bought_at = today(), crate = null, note = "", price_set = false, date_set = false }) {
+  if (unreleased(name, crate)) return null;
   const order = state.holdings.reduce((m, h) => Math.max(m, h.order ?? 0), -1) + 1;
   const id = `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  state.holdings.push({ id, name, qty, buy_price, bought_at, crate: crate || cratesOf(state.catalog, name)[0]?.id || null, note, order });
+  state.holdings.push({ id, name, qty, buy_price, bought_at, crate: crate || cratesOf(state.catalog, name)[0]?.id || null, note, order, price_set, date_set });
   return id;
 }
 
@@ -254,7 +255,9 @@ export async function addDialog(preset = "") {
   const item = state.catalog.items.find((i) => i.name.toLowerCase() === name.toLowerCase());
   if (!item) { toast(`“${name}” is not in the item list. Pick a name from the suggestions.`, { tone: "warn" }); return; }
   const paid = parseMeso(v("paid"));
-  const fields = { name: item.name, qty: Math.max(1, Math.round(Number(v("qty")) || 1)), buy_price: paid ?? prices.get(item.name)?.typical ?? null, bought_at: v("date") || today(), crate: v("crate") || null, note: v("note").trim() };
+  if (paid == null && v("paid").trim()) { toast(`"${v("paid")}" is not a meso amount. Type it like 9.5M or 250K.`, { tone: "warn" }); return; }
+  const fields = { name: item.name, qty: Math.max(1, Math.round(Number(v("qty")) || 1)), buy_price: paid ?? prices.get(item.name)?.typical ?? null, bought_at: v("date") || today(), crate: v("crate") || null, note: v("note").trim(), price_set: paid != null, date_set: !!v("date") && v("date") !== today() };
+  if (unreleased(item.name, fields.crate)) return;
   let id;
   change(`add ${item.name}`, () => { id = addHolding(fields); });
   flashRow(id);
@@ -264,7 +267,8 @@ export function quickAdd(name) {
   const p = latestPrices(market()).get(name);
   let id;
   const bought = addDateFor(name);
-  change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought }); }, name);
+  if (unreleased(name)) return;
+  if (!change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought, date_set: prefs().add_date !== "today" }); }, name)) return;
   // stacking may have merged it into an existing line: light that one up
   id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === bought)?.id;
   flashRow(id);
@@ -304,22 +308,3 @@ export const MK_COLS = [
   { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days." },
 
 ];
-
-/** Update only the "You own" cells that changed; false when the table is not drawn yet. */
-export function patchOwned() {
-  const host = $("mk-table");
-  if (host.querySelector("[data-tt-win]")) return false;   // a windowed table draws the rows in view from the state: redraw it
-  const rows = host.querySelectorAll("tr[data-item][data-owned]");
-  if (!rows.length) return false;
-  const owned = new Map();
-  for (const h of state.holdings) owned.set(h.name, (owned.get(h.name) || 0) + (Number(h.qty) || 0));
-  for (const tr of /** @type {any} */ (rows)) {
-    const n = owned.get(tr.dataset.item) || 0;
-    if (String(n) === tr.dataset.owned) continue;
-    tr.dataset.owned = String(n);
-    tr.classList.toggle("is-owned", n > 0);
-    const td = tr.children[2];
-    if (td) fresh(ownedCell(n), td);
-  }
-  return true;
-}

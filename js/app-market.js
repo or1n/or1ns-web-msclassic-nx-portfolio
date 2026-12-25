@@ -6,7 +6,7 @@ import { trimImage } from "/shared/js/image.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { tableView } from "/shared/js/table-view.mjs";
-import { html, render, fresh, nothing, sty } from "/shared/js/view.mjs";
+import { html, render, draw, fresh, nothing, sty } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
@@ -54,7 +54,8 @@ export function renderMarket() {
       <td class=${`num ${tone(r.trend)}`}>${r.trend == null ? html`<span class="muted small">${r.p?.trend_note || "—"}</span>` : pct(r.trend / 100, 0)}</td>
       <td class=${`num ${r.sales != null && r.sales < 10 ? "muted" : ""}`}>${r.sales ?? "—"}</td>
       ${extra(ins(r.i.name), r.i.name)}</tr>`;
-  fresh(rows.length
+  // draw, not fresh: the windowed table keeps its scroll place when holdings or background answers change
+  draw(rows.length
     ? tableView({ columns: MK_COLS.map((c) => ({ key: c.key, label: c.label })), rows, rowTpl, headTpl: () => head, appSort: true, filters: false, fit: false, tableClass: "sort-table--rows", wrapClass: "mk", label: "Market items" })
     : emptyState({ kind: "filtered", what: "items" }), $("mk-table"));
 }
@@ -102,7 +103,7 @@ export async function itemInfo(name) {
 // ---------- crates ----------
 function crateMoney(stats) {
   // the crate's price in money, and in meso at your rate, so its worth can be compared with what it costs
-  const r = newestRate(state.snapshots, cur());
+  const r = newestRate(market(), cur());
   const c = stats.crate;
   const price = c.price_unit === "NX" && c.price_nx && nxPer() ? c.price_nx / nxPer() : null;
   return { price, mesoCost: price != null && r ? price * r.rate : null, evFx: stats.ev != null && r ? stats.ev / r.rate : null };
@@ -269,14 +270,13 @@ export async function profileDialog({ create = !state.profile } = {}) {
   }, { signal: ac.signal });
   d.addEventListener("click", async (e) => {
     const sw = /** @type {any} */ (e.target).closest("[data-switch]");
-    if (sw) { d.close(); await switchProfile(sw.dataset.switch); return; }
+    if (sw) { d.close(); try { await switchProfile(sw.dataset.switch); } catch (err) { toast(`Profile not switched: ${err.message}`, { tone: "bad" }); } return; }
     if (/** @type {any} */ (e.target).closest("[data-new]")) { d.close(); setTimeout(() => profileDialog({ create: true }), 50); return; }
     if (/** @type {any} */ (e.target).closest("[data-delete]")) {
       d.close();
       setTimeout(async () => {
         if (!(await ask({ title: `Remove ${p.name}?`, text: "The profile leaves the list. Its files stay in data/profiles/ (renamed), so it can be brought back by hand.", ok: "Remove", tone: "danger" }))) return;
-        const r = await api("/api/profiles", { action: "delete", id: p.id });
-        await switchProfile(r.active);
+        try { const r = await api("/api/profiles", { action: "delete", id: p.id }); await switchProfile(r.active); } catch (err) { toast(`Profile not removed: ${err.message}`, { tone: "bad" }); }
       }, 50);
     }
   }, { signal: ac.signal });

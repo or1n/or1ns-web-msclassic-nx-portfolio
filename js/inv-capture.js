@@ -1,4 +1,4 @@
-import { html, fresh, sty } from "/shared/js/view.mjs";
+import { html, fresh, draw as drawView, repeat, sty } from "/shared/js/view.mjs";
 // Read the in-game Cash Inventory from a shared MapleStory window.
 // Mark the item grid once (2 rows × 6 columns; remembered). Every half second the grid is read: each cell's icon is matched
 // to the catalog icons and the red "C" badge (not worn yet, can be traded) is checked. Scrolling the inventory moves both
@@ -196,9 +196,22 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   cv.addEventListener("pointermove", (e) => { const p0 = toSrc(e); if (!drag) draw(); loupe(e, p0); if (!drag) return; const p = p0; drag = { ...drag, x: Math.min(p.x, drag.x0), y: Math.min(p.y, drag.y0), w: Math.abs(p.x - drag.x0), h: Math.abs(p.y - drag.y0) }; draw(); });
   cv.addEventListener("pointerup", () => { if (drag && drag.w > 30 && drag.h > 15) { box = { ...snap({ x: drag.x, y: drag.y, w: drag.w, h: drag.h }), rows: ROWS, cols: COLS }; col = rowCollector(); tick(); } drag = null; draw(); });
 
+  let loadingIcons = false;   // the icons load once; reads that come in meanwhile are skipped
+  async function loadIcons() {
+    loadingIcons = true;
+    try {
+      say("Reading the item icons…");
+      const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name));
+      const pet = new Set(more.filter((i) => i.pet).map((i) => i.name));   // a pet stays a pet whichever list it came from
+      const list = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))], (d, n) => say(`Reading the item icons… ${d} of ${n}`));
+      lib = [...list, ...taughtEntries()]; say(`${lib.length} item icons known.`);
+    } finally { loadingIcons = false; }
+  }
   async function tick() {
     if (!src || !box) { draw(); say(src ? `Drag a box around the ${ROWS * COLS} item cells.` : ""); return; }
-    if (!lib) { say("Reading the item icons…"); const more = (await moreItems?.()) || [], seen = new Set(items.map((i) => i.name)); const pet = new Set(more.filter((i) => i.pet).map((i) => i.name)); lib = await iconLibrary([...items.map((i) => (pet.has(i.name) ? { ...i, pet: true } : i)), ...more.filter((i) => !seen.has(i.name))], (d, n) => say(`Reading the item icons… ${d} of ${n}`)); lib.push(...taughtEntries()); say(`${lib.length} item icons known.`); }   // a pet stays a pet whichever list it came from
+    draw();
+    if (loadingIcons) return;
+    if (!lib) await loadIcons();
     draw();
     const added = col.add(readGrid(src, box, lib));
     say(`${col.rows.length} rows read${added ? ` (+${added})` : ""}${col.unsure() ? `, ${col.unsure()} icons not sure` : ""}. Scroll the inventory to read more.`);
@@ -217,7 +230,7 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
   }
   /** @type {any[] | undefined} */ let lastTodo;   /* what the last result still lacks, by row, for the teach buttons */
   function renderResult() {
-    const seen = col.counts(), have = new Map(); for (const h of holdings()) have.set(h.name, (have.get(h.name) || 0) + (Number(h.qty) || 1));
+    const seen = col.counts(), have = new Map(); for (const h of holdings()) have.set(h.name, (have.get(h.name) || 0) + (Number(h.qty) || 0));
     const names = [...new Set([...seen.keys(), ...have.keys()])].filter((n) => seen.has(n) || col.rows.length).sort();
     const pets = new Set((lib || []).filter((l) => l.pet).map((l) => l.name));   // pets: not tradeable once registered, never compared
     const rows = names.filter((n) => !pets.has(n)).map((n) => ({ n, s: seen.get(n) || 0, h: have.get(n) || 0 })).filter((r) => r.s !== r.h);
@@ -225,10 +238,11 @@ export function mountInvCapture(host, { items, moreItems, holdings, onAdd, price
     const allNames = [...new Set((lib || []).filter((l) => !l.pet).map((l) => l.name))].sort();
     const unNote = un ? html`<p class="small neg">${un} icons were not recognised for sure and are not counted. Name them below: the reader learns each picture and checks the others again.</p>
       <datalist id="ic-names">${allNames.map((n) => html`<option value=${n}></option>`)}</datalist>
-      <div class="cluster">${todo.slice(0, 40).map((c, k) => html`<div class="card stack" ${sty("padding:6px;gap:4px;inline-size:15rem")}><img loading="lazy" decoding="async" src=${c.png} alt="icon not recognised" ${sty("inline-size:48px;image-rendering:pixelated")}><span class="small muted">Best guesses:</span><span class="cluster" ${sty("gap:4px")}>${[...new Map((c.top || []).map((t) => [t.name, t])).values()].slice(0, 5).map((t) => html`<button type="button" class="btn btn--sm btn--ghost" data-ic-teach=${k} data-name=${t.name}>${t.name}</button>`)}</span><span class="cluster" ${sty("gap:4px")}><input class="input" list="ic-names" data-ic-teachname=${k} placeholder="or type its name" ${sty("inline-size:11rem")}><button type="button" class="btn btn--sm" data-ic-teach=${k}>This one</button></span></div>`)}</div>` : "";
+      <div class="cluster">${repeat(todo.slice(0, 40), (c) => c, (c, k) => html`<div class="card stack" ${sty("padding:6px;gap:4px;inline-size:15rem")}><img loading="lazy" decoding="async" src=${c.png} alt="icon not recognised" ${sty("inline-size:48px;image-rendering:pixelated")}><span class="small muted">Best guesses:</span><span class="cluster" ${sty("gap:4px")}>${[...new Map((c.top || []).map((t) => [t.name, t])).values()].slice(0, 5).map((t) => html`<button type="button" class="btn btn--sm btn--ghost" data-ic-teach=${k} data-name=${t.name}>${t.name}</button>`)}</span><span class="cluster" ${sty("gap:4px")}><input class="input" list="ic-names" data-ic-teachname=${k} placeholder="or type its name" ${sty("inline-size:11rem")}><button type="button" class="btn btn--sm" data-ic-teach=${k}>This one</button></span></div>`)}</div>` : "";
     lastTodo = todo;
-    const table = rows.length ? html`<table class="sort-table sort-table--fit"><thead><tr><th>Item</th><th class="num">In the game</th><th class="num">In the portfolio</th><th>Then</th></tr></thead><tbody>${rows.map((r) => html`<tr><td>${r.n}</td><td class="num">${r.s}</td><td class="num">${r.h}</td><td>${r.s > r.h ? html`<label class="small">Paid <input class="input input--num" data-ic-price=${r.n} size="8" placeholder="meso"></label> <label class="small">on <input class="input" type="date" data-ic-date=${r.n}></label> <button type="button" class="btn btn--sm" data-ic-add=${r.n} data-n=${r.s - r.h}>Add ${r.s - r.h}</button>` : html`<span class="small muted">${r.h - r.s} more in the portfolio than in the game (sold, worn or not scrolled to yet)</span>`}</td></tr>`)}</tbody></table>` : (un ? "" : html`<p class="small">The portfolio matches the ${col.rows.length} rows read.</p>`);
-    fresh(!col.rows.length ? "" : html`${unNote}${table}`, $("result"));
+    const table = rows.length ? html`<table class="sort-table sort-table--fit"><thead><tr><th>Item</th><th class="num">In the game</th><th class="num">In the portfolio</th><th>Then</th></tr></thead><tbody>${repeat(rows, (r) => r.n, (r) => html`<tr><td>${r.n}</td><td class="num">${r.s}</td><td class="num">${r.h}</td><td>${r.s > r.h ? html`<label class="small">Paid <input class="input input--num" data-ic-price=${r.n} size="8" placeholder="meso"></label> <label class="small">on <input class="input" type="date" data-ic-date=${r.n}></label> <button type="button" class="btn btn--sm" data-ic-add=${r.n} data-n=${r.s - r.h}>Add ${r.s - r.h}</button>` : html`<span class="small muted">${r.h - r.s} more in the portfolio than in the game (sold, worn or not scrolled to yet)</span>`}</td></tr>`)}</tbody></table>` : (un ? "" : html`<p class="small">The portfolio matches the ${col.rows.length} rows read.</p>`);
+    // draw and repeat keep the boxes (and what is typed in them) across the reads, which come every half second
+    drawView(!col.rows.length ? "" : html`${unNote}${table}`, $("result"));
   }
   // amount or moment: fill one, the other follows from the market history; both filled are kept as they are
   host.addEventListener("change", (e) => {

@@ -12,14 +12,37 @@
 
 export const CURRENCIES = { USD: "$", EUR: "€" };
 
+const byTime = (snapshots) => [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+const ITEMS = new WeakMap();   // snapshot -> name -> its first row
+function itemOf(s, name) {
+  let m = ITEMS.get(s);
+  if (!m) { m = new Map(); for (const it of s.items) if (!m.has(it.name)) m.set(it.name, it); ITEMS.set(s, m); }
+  return m.get(name);
+}
+
+/** "9.5M", "9,5M", "250k", "1,200,000" -> meso; "" or anything else -> null */
+export function parseMeso(raw) {
+  const s = String(raw ?? "").trim().replace(/\s*meso$/i, "").replace(/^(\d+),(\d{1,2})(?=\s*[kmb]$)/i, "$1.$2").replace(/,/g, "");
+  const m = s.match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/i);
+  if (!m) return null;
+  return Math.round(parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1));
+}
+
+/** The hub's meso price reads ({ currency, per_1k, captured_at }) as price-less imports that carry only the money rate. */
+export function mesoRateSnapshots(history) {
+  return byTime((history || []).filter((r) => CURRENCIES[r?.currency] && Number(r.per_1k) > 0 && typeof r.captured_at === "string")
+    .map((r) => ({ taken_at: r.captured_at, source: "meso-price", synthetic: true, items: [], rates: { [r.currency]: 1000 / Number(r.per_1k) } })));
+}
+
 /** Newest price per item over all imports (an item missing from one import keeps its last price). */
 const PRICE_MEMO = new WeakMap();   // snapshots array -> { len, map }: the scan over every snapshot runs once per list, not once per redraw
 export function latestPrices(snapshots) {
   const hit = PRICE_MEMO.get(snapshots);
   if (hit && hit.len === snapshots.length) return hit.map;
   const map = new Map();
-  for (const s of [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at))) {
-    for (const it of s.items) if (it.typical != null) map.set(it.name, { ...it, taken_at: s.taken_at });
+  for (const s of byTime(snapshots)) {
+    // a day of the hub's history carries only a price: the other figures of the newest full read stay
+    for (const it of s.items) if (it.typical != null) map.set(it.name, { ...(s.synthetic ? map.get(it.name) : null), ...it, taken_at: s.taken_at });
   }
   PRICE_MEMO.set(snapshots, { len: snapshots.length, map });
   return map;
@@ -53,10 +76,17 @@ export function priceAt(snapshots, name, iso) {
   let best = null;
   for (const s of snapshots) {
     if (s.taken_at > iso) continue;
-    const it = s.items.find((i) => i.name === name);
+    const it = itemOf(s, name);
     if (it?.typical != null && (!best || s.taken_at > best.t)) best = { t: s.taken_at, price: it.typical };
   }
   return best?.price ?? null;
+}
+
+const RATE_MEMO = new WeakMap();   // snapshots array -> { len, by currency }
+function ratesOf(snapshots, currency) {
+  let hit = RATE_MEMO.get(snapshots);
+  if (!hit || hit.len !== snapshots.length) RATE_MEMO.set(snapshots, (hit = { len: snapshots.length, by: {} }));
+  return (hit.by[currency] ??= byTime(snapshots.filter((s) => s.rates?.[currency] > 0)));
 }
 
 /**
@@ -64,10 +94,12 @@ export function priceAt(snapshots, name, iso) {
  * else the first one after it (a purchase from before your first rate uses your first rate). null when none.
  */
 export function rateAt(snapshots, currency, iso) {
-  const withRate = snapshots.filter((s) => s.rates?.[currency] > 0).sort((a, b) => a.taken_at.localeCompare(b.taken_at));
+  const withRate = ratesOf(snapshots, currency);
   if (!withRate.length) return null;
   const end = iso.length <= 10 ? `${iso}T23:59:59.999Z` : iso;
-  const before = withRate.filter((s) => s.taken_at <= end).pop();
+  let lo = 0, hi = withRate.length;   // the first one later than the date
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (withRate[mid].taken_at <= end) lo = mid + 1; else hi = mid; }
+  const before = withRate[lo - 1];
   return { rate: (before || withRate[0]).rates[currency], taken_at: (before || withRate[0]).taken_at, exact: !!before };
 }
 
@@ -115,6 +147,9 @@ export function valueRows(holdings, catalog, snapshots, currency = "USD") {
 export function totals(rows) {
   const sum = (k) => (rows.some((r) => r[k] != null) ? rows.reduce((s, r) => s + (r[k] ?? 0), 0) : null);
   const t = { count: rows.length, qty: rows.reduce((s, r) => s + r.qty, 0), cost: sum("cost"), value: sum("value"), pl: sum("pl"), costFx: sum("costFx"), valueFx: sum("valueFx"), plFx: sum("plFx") };
+  // the money P/L percentage only against what was paid for the lines that have a money P/L
+  const fx = rows.filter((r) => r.plFx != null), paidFx = fx.reduce((sum2, r) => sum2 + r.costFx, 0);
+  t.plFxPct = paidFx ? fx.reduce((sum2, r) => sum2 + r.plFx, 0) / paidFx : null;
   // the P/L percentage only over rows that have both a cost and a value
   const both = rows.filter((r) => r.cost != null && r.value != null);
   const c = both.reduce((s, r) => s + r.cost, 0);
@@ -177,23 +212,31 @@ export function chanceAtLeast(stats, meso) {
 
 /**
  * Portfolio over time: at every import, the worth of what you held then (holdings bought later are left out).
+ * One pass over the imports in time order, keeping the last price of each held item and the last money rate.
  * -> [{ t, value, cost, valueFx, rate }]
  */
 export function portfolioSeries(holdings, snapshots, currency = "USD") {
-  const list = [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
-  return list.map((s) => {
-    const held = holdings.filter((h) => !h.bought_at || h.bought_at === "release" || `${h.bought_at}T00:00:00.000Z` <= s.taken_at || h.bought_at <= s.taken_at.slice(0, 10));
+  const list = byTime(snapshots);
+  const names = new Set(holdings.map((h) => h.name)), prices = new Map(), out = [];
+  let rate = ratesOf(snapshots, currency)[0]?.rates[currency] ?? null;   // before your first rate: the first rate
+  for (let i = 0, j = 0; i < list.length; i = j) {
+    const t = list[i].taken_at, seen = new Set();
+    for (; j < list.length && list[j].taken_at === t; j++) {
+      for (const n of names) { const p = itemOf(list[j], n)?.typical; if (p != null && !seen.has(n)) { seen.add(n); prices.set(n, p); } }
+      if (list[j].rates?.[currency] > 0) rate = list[j].rates[currency];
+    }
     let value = 0, cost = 0, any = false;
-    for (const h of held) {
-      const p = priceAt(list, h.name, s.taken_at);
+    for (const h of holdings) {
+      if (h.bought_at && h.bought_at !== "release" && h.bought_at > t.slice(0, 10)) continue;
+      const p = prices.get(h.name);
       if (p == null) continue;
       any = true;
       value += p * (Number(h.qty) || 0);
       cost += (Number(h.buy_price) || 0) * (Number(h.qty) || 0);
     }
-    const r = rateAt(list, currency, s.taken_at);
-    return { t: Date.parse(s.taken_at), value: any ? value : null, cost: any ? cost : null, valueFx: any && r ? value / r.rate : null, rate: r?.rate ?? null };
-  }).filter((p) => p.value != null);
+    if (any) for (let k = i; k < j; k++) out.push({ t: Date.parse(t), value, cost, valueFx: rate ? value / rate : null, rate });
+  }
+  return out;
 }
 
 /** Holdings sorted by one column; "order" is your own drag-and-drop order. */
@@ -226,7 +269,7 @@ export function mergeStacks(holdings) {
     const first = seen.get(k);
     if (first) {
       first.qty = (Number(first.qty) || 0) + (Number(h.qty) || 0);
-      if (h.note && !first.note) first.note = h.note;
+      if (h.note && !String(first.note || "").split("; ").includes(h.note)) first.note = first.note ? `${first.note}; ${h.note}`.slice(0, 500) : h.note;
     } else {
       const copy = { ...h };
       seen.set(k, copy);
@@ -330,7 +373,7 @@ export function priceOn(snapshots, name, date) {
 }
 /** The day the market price was closest to what was paid (the latest such day when several are equally close). */
 export function dateForPrice(snapshots, name, price) {
-  const p = Number(String(price).replace(/[^\d.]/g, "")) * ({ k: 1e3, m: 1e6, b: 1e9 }[String(price).trim().slice(-1).toLowerCase()] || 1);
+  const p = typeof price === "number" ? price : parseMeso(price);
   if (!(p > 0)) return null; let best = null;
   for (const s of snapshots) { const it = s.items.find((x) => x.name === name); if (it?.typical == null) continue; const d = Math.abs(Math.log(it.typical / p)); if (!best || d <= best.d) best = { d, day: s.taken_at.slice(0, 10) }; }
   return best?.day ?? null;

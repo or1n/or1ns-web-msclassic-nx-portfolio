@@ -4,7 +4,7 @@ import { toast } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { html, fresh } from "/shared/js/view.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
-import { buildSnapshot, cratesOf, newestRate, crateStart, performance } from "./core.js";
+import { cratesOf, crateStart, performance } from "./core.js";
 import { $, api, avatarView, history, load, market, meso, pct, prefs, signed, state, today, tone } from "./app-state.js";
 import { renderInfo, renderPortfolio } from "./app-portfolio.js";
 import { renderCrates, renderHistory, renderMarket } from "./app-market.js";
@@ -59,17 +59,16 @@ export function setView(view) {
   // the Ranking tab sits in its own group at the top: keep both groups' highlight in step
   document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = /** @type {any} */ (t).dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
   const hb = document.getElementById("history-btn"); if (hb) { hb.textContent = view === "history" ? "Inventory" : "History"; hb.setAttribute("aria-pressed", String(view === "history")); }
-  if (view === "ranking") renderRanking();
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
+  renderAll();   // a hidden view is not kept drawn: draw the one that opens
 }
 
 export function renderAll() {
   if (!state.catalog) return;   // the hub answers (insights, forecast) can come before the catalog: draw once it is there
   renderInfo();
-  renderPortfolio();
-  renderMarket();
-  renderCrates();
-  renderHistory();
   syncAddDate();
-  if (state.view === "ranking") renderRanking();
+  if (state.view === "inventory") { renderPortfolio(); renderMarket(); }
+  else if (state.view === "crates") renderCrates();
+  else if (state.view === "history") renderHistory();
+  else if (state.view === "ranking") renderRanking();
 }
