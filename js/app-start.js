@@ -3,6 +3,7 @@ import "./app-bind.js";
 import { initShell } from "/shared/js/shell.mjs";
 import { mountSourceBar } from "/shared/js/source-bar.mjs";
 import { hubPriceList, hub, GAME_SOURCE } from "/shared/js/hub.mjs";
+import { MESOWATCH_CREDIT } from "/shared/js/source-credit.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { draw } from "/shared/js/view.mjs";
 import { errorBanner } from "/shared/js/data-states.mjs";
@@ -79,7 +80,7 @@ function mountSource() {
     sources: [
       { name: "cozy.markets", url: "https://cozy.markets/items?sort=level&cat=Cash", used: "usual prices of every Cash item, read by the Chrome extension", ageFrom: "cozy" },
       { name: "Nexon", url: "https://www.nexon.com/maplestory/news/all?gameVersion=mscw", used: "crate contents, dates, NX prices and official rates" },
-      { name: "MesoWatch", url: "https://meso.watch/", used: "older price snapshots (its CSV export is no longer imported)" },
+      { ...MESOWATCH_CREDIT, used: "price history and older price snapshots" },
       { ...GAME_SOURCE, used: "Cash item names and icons. " + GAME_SOURCE.used },
     ],
     note: "MapleStory and all its art, sprites, icons and game data are by Nexon (originally Wizet). Not affiliated with Nexon. Money values use the rates you enter and are estimates.",

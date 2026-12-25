@@ -1,7 +1,6 @@
 // Cash Portfolio page: state, saving and loading (split from app.js).
 import { keepPosition } from "/shared/js/keep-position.mjs";
 import { hub, hubGameItems, hubOnline, hubUrl } from "/shared/js/hub.mjs";
-import { loadForecast } from "/shared/js/forecast.mjs";
 import { startLoad } from "/shared/js/loader.mjs";
 import { toast } from "/shared/js/feedback.mjs";
 import { html, draw, nothing } from "/shared/js/view.mjs";
@@ -177,7 +176,7 @@ async function loadInflation() {
 /** Per item from the hub: worn (ClassicRank), sold ever, volume, NX rate, 30-day forecast and buy / hold / sell. */
 export let INS = new Map(), INS_META = null;
 async function loadInsights() {
-  try { const r = await fetch("/api/cash-insights"); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); INS_META = j; renderSoon(); } catch { /* hub off: no insight columns */ }
+  try { const r = await fetch("/api/cash-insights"); if (!r.ok) return; const j = await r.json(); INS = new Map(j.items.map((x) => [x.name, x])); FC = new Map(j.items.filter((x) => x.look).map((x) => [String(x.name).toLowerCase(), x.look])); INS_META = j; renderSoon(); } catch { /* hub off: no insight columns */ }
 }
 export const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
@@ -193,8 +192,6 @@ async function loadLedger() {
   } catch { /* hub off: only your imports are charted */ }
 }
 let FC = new Map();
-/** Forecast for every item: heavy, so it loads after the first paint and never blocks the loader. */
-function loadAllForecast() { return loadForecast({ all: true }, "").then((m) => { FC = m; renderSoon(); }).catch(() => { /* hub off: no forecast column */ }); }
 export const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 export const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 export function adviceView(x) {
@@ -256,16 +253,16 @@ export async function load(profileId = null) {
   L.done();   // the page can draw now; the rest loads after the first paint
   loadBackground();
 }
-/** The rest of the page (price history, crate rates, the forecast of every item) loads after the first paint, with its own line: what is read, percent, time left. */
+/** The rest of the page (price history, crate rates, the forecast from the same read) loads after the first paint, with its own line: what is read, percent, time left. */
 let bgLoad = /** @type {ReturnType<typeof loadInto> | null} */ (null);
 function loadBackground() {
   bgLoad?.destroy();
   const host = document.getElementById("nx-bg") || Object.assign(document.createElement("div"), { id: "nx-bg", className: "ui-lazy-status" }); host.hidden = false;
   if (!host.isConnected) document.getElementById("source-bar")?.after(host);
   bgLoad = loadInto(host, { label: "Loading price history, crate rates and forecast", load: async ({ progress }) => {
-    let n = 0; const t = (what, p) => p.then(() => progress(++n / 3, `Read ${what} (${n} of 3)`));
+    let n = 0; const t = (what, p) => p.then(() => progress(++n / 2, `Read ${what} (${n} of 2)`));
     progress(0.02, "Asking the hub");
-    await Promise.all([t("price history", loadHubHistory()), t("crate rates", applyHubCrates()), t("the forecast", loadAllForecast())]);
+    await Promise.all([t("price history", loadHubHistory()), t("crate rates", applyHubCrates())]);
     if (!(await hubOnline())) throw new Error("the hub is off, so history, crate rates and the forecast are missing (your own imports still work)");
     return true;
   }, render: (_, el) => { draw(nothing, el); el.hidden = true; } });
