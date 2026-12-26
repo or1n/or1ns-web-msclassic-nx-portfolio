@@ -7,7 +7,7 @@ import { html, draw, nothing } from "/shared/js/view.mjs";
 import { loadInto } from "/shared/js/lazy-section.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { createHistory } from "/shared/js/history.mjs";
-import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice, parseMeso, mesoRateSnapshots } from "./core.js";
+import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice, parseMeso, mesoRateSnapshots, cratesOf, crateStart } from "./core.js";
 import { mountInvCapture } from "./inv-capture.js";
 import { addHolding, cur } from "./app-portfolio.js";
 import { profileDialog } from "./app-market.js";
@@ -182,11 +182,13 @@ export const ins = (name) => INS.get(name) || null;
 // the look-alike forecast for every item (hub /api/forecast, the same as the Market page)
 // D4 NX Ledger: your holdings valued per stored day by the hub (POST /api/ledger/value); the maths stays on the server
 export let LEDGER = null;
+// the day a line counts from: when it was bought, and never before its crate came out (no price can exist then)
+const sinceOf = (h) => [/^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? h.bought_at : "", crateStart(cratesOf(state.catalog, h.name)[0] || {}) || ""].sort().at(-1) || null;
 async function loadLedger() {
   const hs = state.holdings.filter((h) => h.name && Number(h.qty) > 0).slice(0, 300);
   if (!hs.length) { LEDGER = null; renderSoon(); return; }
   try {
-    const r = await fetch("/api/ledger/value", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ holdings: hs.map((h) => ({ name: String(h.name).slice(0, 200), qty: Number(h.qty), ...(/^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? { since: h.bought_at } : {}) })) }) });
+    const r = await fetch("/api/ledger/value", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ holdings: hs.map((h) => ({ name: String(h.name).slice(0, 200), qty: Number(h.qty), ...(sinceOf(h) ? { since: sinceOf(h) } : {}) })) }) });
     if (!r.ok) return;
     LEDGER = await r.json(); renderSoon();
   } catch { /* hub off: only your imports are charted */ }

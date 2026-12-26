@@ -200,7 +200,7 @@ export function renderHistory() {
     const all = portfolioSeries(state.holdings, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true));
     series = [
       { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: keep(all.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) },
-      ...(moneyMode || !LEDGER?.series?.length ? [] : [{ key: "ledger", name: "Worth by the hub's daily prices (meso)", color: seriesColor(1), points: keep(LEDGER.series.map((d) => ({ t: Date.parse(d.day + "T12:00:00Z"), y: d.value }))) }]),
+      ...(moneyMode || !LEDGER?.series?.length ? [] : [{ key: "ledger", name: "Worth by the hub's daily prices (meso)", color: seriesColor(1), points: keep(LEDGER.series.filter((d) => !d.held || d.items >= d.held * 0.9).map((d) => ({ t: Date.parse(d.day + "T12:00:00Z"), y: d.value }))) }]),
       ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.cost }))) }]),
       ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => { const a0 = inflAt(all[0].t), a1 = inflAt(p.t); return a0 && a1 ? { t: p.t, y: p.cost * a1 / a0 } : null; }).filter(Boolean)) }]),
     ];
