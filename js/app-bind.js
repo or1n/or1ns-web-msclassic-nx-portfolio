@@ -18,7 +18,6 @@ export function bind() {
   $("pf-table").addEventListener("click", (e) => { const b = /** @type {any} */ (e.target).closest("[data-equip]"); if (b) equip(b.dataset.equip); });
   initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
   initTabs($("tabs"), setView);
-  document.getElementById("history-btn")?.addEventListener("click", () => setView(state.view === "history" ? "inventory" : "history"));
   initTooltips();
   initFeedback();
   initPanels("cash-panels");

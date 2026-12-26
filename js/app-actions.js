@@ -59,7 +59,6 @@ export function setView(view) {
   state.view = view;
   // the Ranking tab sits in its own group at the top: keep both groups' highlight in step
   document.querySelectorAll(".tab[data-view]").forEach((t) => { const on = /** @type {any} */ (t).dataset.view === view; t.classList.toggle("is-active", on); t.setAttribute("aria-selected", String(on)); });
-  const hb = document.getElementById("history-btn"); if (hb) { hb.textContent = view === "history" ? "Inventory" : "History"; hb.setAttribute("aria-pressed", String(view === "history")); }
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${view}`));
   renderAll();   // a hidden view is not kept drawn: draw the one that opens
 }

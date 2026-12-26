@@ -33,7 +33,7 @@ Wide screens: the same page at 2560 wide.
 | **Summary** | The NX rate, items to let go, what the portfolio is worth now, what you paid, the gain in meso and in euro, and the meso against money change. All numbers come from the hub. |
 | **Read the Cash inventory** | Open the Cash inventory in the game and let the page read it; the items it finds are matched on their game id. |
 | **Inventory** | Your holdings as lines, shown all together, by crate or as a grid: quantity, price paid, price now, worth, gain and gain in percent. Filter, undo and redo, add an item, or drag cash items in and drag rows to set your own order. |
-| **Fit and wardrobe** | What you wear now and what you equipped before. Equipped items can never be traded, so they stay out of the inventory and its worth; their market price is shown for interest. Equip from an inventory line, take off and wear again. |
+| **Fit and equipped** | A character window with the cash slots beside everything you have equipped, worn or not. One click wears or takes off (with Undo). Totals for all equipped, the current fit and what is not worn. Equipped items can never be traded, so they stay out of the inventory and its worth; their market price is shown for interest. |
 | **Dyes** | A dyed item carries its dye count. Each dye costs 5 of the cheapest crate item at today's price, shown apart and added to what you paid. |
 | **Cash items** | Every Cash Shop item with its newest price, ready to add to the inventory. |
 | **Crates compared** | Hidden at the moment (the tab is not shown). Each crate's worth of one, per 1K NX and against its list price in euro, with its best item. The crate dates and rates come from the hub. |

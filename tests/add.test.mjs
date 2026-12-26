@@ -45,3 +45,15 @@ test("a dye costs five of the cheapest crate item and is kept apart from the inv
   const [row] = valueRows(cleanHoldings([{ name: "A", qty: 1, buy_price: 100, dyes: 1 }]), catalog, snaps);
   assert.equal(row.cost, 125);
 });
+
+test("wearing swaps what clashes: one hat, two rings, an overall takes top and bottom", async () => {
+  const { wear } = await import("../js/outfit.js");
+  const list = [["a", "fit"], ["b", "closet"], ["r1", "fit"], ["r2", "fit"], ["r3", "closet"], ["o", "closet"], ["t", "fit"], ["p", "fit"]].map(([id, slot]) => ({ id, slot }));
+  const parts = new Map([["a", "hat"], ["b", "hat"], ["r1", "ring"], ["r2", "ring"], ["r3", "ring"], ["o", "overall"], ["t", "top"], ["p", "bottom"]]);
+  const at = (l) => Object.fromEntries(l.map((e) => [e.id, e.slot]));
+  assert.deepEqual([at(wear(list, "b", parts)).a, at(wear(list, "b", parts)).b], ["closet", "fit"]);
+  const rings = at(wear(list, "r3", parts, "r2"));
+  assert.deepEqual([rings.r1, rings.r2, rings.r3], ["fit", "closet", "fit"]);
+  const overall = at(wear(list, "o", parts));
+  assert.deepEqual([overall.t, overall.p, overall.o], ["closet", "closet", "fit"]);
+});

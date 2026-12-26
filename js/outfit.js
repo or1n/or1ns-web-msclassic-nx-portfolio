@@ -1,5 +1,6 @@
 // Equipped items and dyes: the pure maths, apart from the inventory (which only holds what can still be sold).
 import { latestPrices } from "./core.js";
+import { capacity, clashes } from "../../../../shared/js/cash-slots.mjs";
 
 export const newId = () => `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -37,3 +38,12 @@ export function equipFromHoldings(holdings, equipped, id) {
     equipped: [...equipped, { id: newId(), name: h.name, slot: "fit", qty: 1, dyes: left ? 0 : Number(h.dyes) || 0, buy_price: h.buy_price ?? null, note: h.note || "" }],
   };
 }
+
+/** Wear an item: what cannot be worn with it goes to the wardrobe. `parts` = Map(id -> slot kind); `replace` = the ring to swap out. Pure. */
+export function wear(equipped, id, parts, replace) {
+  const part = parts.get(id) || "other", max = capacity(part);
+  const worn = equipped.filter((e) => e.slot === "fit" && e.id !== id && clashes(part).includes(parts.get(e.id)));
+  const off = new Set(max === null ? [] : max === 1 ? worn.map((e) => e.id) : worn.length >= max ? [replace && worn.some((e) => e.id === replace) ? replace : worn[0].id] : []);
+  return equipped.map((e) => (e.id === id ? { ...e, slot: "fit" } : off.has(e.id) ? { ...e, slot: "closet" } : e));
+}
+export const takeOff = (equipped, id) => equipped.map((e) => (e.id === id ? { ...e, slot: "closet" } : e));
