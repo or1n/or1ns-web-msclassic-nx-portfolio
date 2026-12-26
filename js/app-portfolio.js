@@ -59,7 +59,7 @@ const PF_COLS = [
   { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days. Hover for the numbers." },
   { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
   { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
-  { key: "actions", label: "", width: "44px", cls: "c-act", tip: "" },
+  { key: "actions", label: "", width: "116px", cls: "c-act", tip: "" },
 ];
 
 function pfRows() {
@@ -97,14 +97,14 @@ function renderSummary() {
 function pfCell(c, r) {
   const h = r.h;
   switch (c.key) {
-    case "name": return html`<div class="item-cell">${state.sort.column ? "" : html`<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info=${r.item.name} title=${`${r.item.name}${h.note ? ` · ${h.note}` : ""}: price history`}>${r.item.name}</button>${h.note ? html`<span class="note-dot" title=${h.note} aria-label=${`Note: ${h.note}`}>✎</span>` : ""}</div>`;
+    case "name": return html`<div class="item-cell">${state.sort.column ? "" : html`<span class="drag-handle" title="Drag to move (or Alt+↑/↓ on the row)" aria-hidden="true">⠿</span>`}${iconImg(r.item)}<button type="button" class="link-btn strong one-line" data-info=${r.item.name} title=${`${r.item.name}${h.note ? ` · ${h.note}` : ""}: price history`}>${r.item.name}</button>${h.dyes ? html`<span class="badge badge--info badge--sm badge--after" title="Dye cost is added to what you paid">Dyed${h.dyes > 1 ? ` ×${h.dyes}` : ""}</span>` : ""}${h.note ? html`<span class="note-dot" title=${h.note} aria-label=${`Note: ${h.note}`}>✎</span>` : ""}</div>`;
     case "crate": return crateIcon(r.crate);
     case "qty": return html`<div class="stepper stepper--sm" data-id=${h.id} title="Scroll over it, or use − and +">
       <button type="button" data-step="-1" aria-label="One less">−</button>
       <input type="text" inputmode="numeric" .value=${String(h.qty ?? "")} data-edit="qty" data-id=${h.id} aria-label=${`Amount of ${r.item.name}`}>
       <button type="button" data-step="1" aria-label="One more">+</button></div>`;
     case "cost": return html`<input class="cell-input input--num" type="text" inputmode="numeric" .value=${h.buy_price == null ? "" : h.buy_price.toLocaleString("en-US")} placeholder="meso" data-edit="buy_price" data-id=${h.id} aria-label=${`Paid each for ${r.item.name}`} title="Meso you paid for one. You can type 9.5M or 250K.">`;
-    case "costTotal": return r.cost == null ? "—" : html`<span class=${r.qty > 1 ? "" : "muted"} title=${full(r.cost)}>${meso(r.cost)}</span>`;
+    case "costTotal": return r.cost == null ? "—" : html`<span class=${r.qty > 1 || r.dyeCost ? "" : "muted"} title=${full(r.cost)}>${meso(r.cost)}</span>${r.dyeCost ? html` <span class="badge badge--warn badge--sm" title="Of which dye: 5 of the cheapest crate item per dye">+${meso(r.dyeCost)} dye</span>` : ""}`;
     case "bought": {
       const rel = h.bought_at === "release";
       const start = crateStart(r.crate);
@@ -122,7 +122,7 @@ function pfCell(c, r) {
     case "advice": return html`${adviceView(ins(r.item.name))}<div class="small">${forecastView(fc(r.item.name))}</div>`;
     case "valueFx": return money(r.valueFx);
     case "plFx": return r.plFx == null ? html`<span class="small muted" title="Needs a money rate at the purchase date and now">—</span>` : html`<span class=${tone(r.plFx)} title=${r.inflation ? `Meso per ${cur()} changed ${pct(r.inflation, 0)} since you bought` : ""}>${money(r.plFx)}</span>`;
-    case "actions": return html`<button class="icon-btn icon-btn--danger" type="button" data-remove=${h.id} aria-label=${`Remove ${r.item.name}`} title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
+    case "actions": return html`<button class="btn btn--sm" type="button" data-equip=${h.id} aria-label=${`Equip one ${r.item.name}`} title="Move one into your current fit: it can never be traded again">Equip</button><button class="icon-btn icon-btn--danger" type="button" data-remove=${h.id} aria-label=${`Remove ${r.item.name}`} title="Remove from your inventory (Undo brings it back)">${TRASH}</button>`;
     default: return "";
   }
 }

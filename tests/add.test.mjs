@@ -28,3 +28,20 @@ test("a different price keeps a separate line", () => {
   const b = { name: "Pet X", bought_at: "2026-12-18", crate: null, qty: 1 };
   assert.equal(mergeStacks([{ id: "a", buy_price: 1, order: 0, ...b }, { id: "b", buy_price: 2, order: 1, ...b }]).length, 2);
 });
+
+test("a dye costs five of the cheapest crate item and is kept apart from the inventory", async () => {
+  const { outfit, scrapDye, equipFromHoldings } = await import("../js/outfit.js");
+  const { valueRows } = await import("../js/core.js");
+  const { cleanEquipped, cleanHoldings } = await import("../lib/clean.mjs");
+  const catalog = { items: [], crates: [{ id: "c", items: [{ name: "A" }, { name: "B" }] }] };
+  assert.deepEqual(scrapDye(catalog, snaps), { name: "B", price: 5, each: 25 });
+  const o = outfit(cleanEquipped([{ name: "A", slot: "fit", dyes: 3 }, { name: "B", slot: "nowhere", qty: 4 }]), catalog, snaps);
+  assert.equal(o.dyeCost, 75);
+  assert.equal(o.fit.value, 120);
+  assert.equal(o.closet.value, 20);
+  const moved = equipFromHoldings([{ id: "h", name: "A", qty: 2, buy_price: 100 }], [], "h");
+  assert.equal(moved.holdings[0].qty, 1);
+  assert.equal(moved.equipped[0].slot, "fit");
+  const [row] = valueRows(cleanHoldings([{ name: "A", qty: 1, buy_price: 100, dyes: 1 }]), catalog, snaps);
+  assert.equal(row.cost, 125);
+});

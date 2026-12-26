@@ -1,3 +1,4 @@
+import { scrapDye } from "./outfit.js";
 // Portfolio maths. Pure: no DOM, no Node built-ins (page, server and tests share it).
 //
 // Data shapes
@@ -116,6 +117,7 @@ export function crateLabel(c) {
 
 /** One row per holding with today's worth, in meso and in the chosen currency. */
 export function valueRows(holdings, catalog, snapshots, currency = "USD") {
+  const scrap = scrapDye(catalog, snapshots);
   const prices = latestPrices(snapshots);
   const now = newestRate(snapshots, currency);
   const items = new Map(catalog.items.map((i) => [i.name, i]));
@@ -125,7 +127,8 @@ export function valueRows(holdings, catalog, snapshots, currency = "USD") {
     const p = prices.get(h.name);
     const price = p?.typical ?? null;
     const qty = Number(h.qty) || 0;
-    const cost = h.buy_price != null && h.buy_price !== "" ? Number(h.buy_price) * qty : null;
+    const dyeCost = (Number(h.dyes) || 0) * (scrap?.each ?? 0);
+    const cost = h.buy_price != null && h.buy_price !== "" ? Number(h.buy_price) * qty + dyeCost : null;
     const value = price != null ? price * qty : null;
     const pl = value != null && cost != null ? value - cost : null;
     const boughtOn = boughtDate(h, crate);
@@ -133,7 +136,7 @@ export function valueRows(holdings, catalog, snapshots, currency = "USD") {
     const costFx = cost != null && buy ? cost / buy.rate : null;
     const valueFx = value != null && now ? value / now.rate : null;
     return {
-      h, item, crate, qty, price, priced_at: p?.taken_at ?? null, change_24h: p?.change_24h ?? null, trend_7d: p?.trend_7d ?? null,
+      h, item, crate, qty, dyeCost, price, priced_at: p?.taken_at ?? null, change_24h: p?.change_24h ?? null, trend_7d: p?.trend_7d ?? null,
       cost, value, pl, plPct: pl != null && cost ? pl / cost : null,
       costFx, valueFx, plFx: costFx != null && valueFx != null ? valueFx - costFx : null,
       // how much more meso one unit of money buys now than when you bought: > 0 means meso lost value
@@ -261,7 +264,7 @@ export function sortHoldingRows(rows, key = "order", dir = 1) {
  * line with the amounts added up. Lines with another price or date stay apart. Keeps the first line's id, note and place.
  */
 export function mergeStacks(holdings) {
-  const key = (h) => [h.name, h.buy_price ?? "", h.bought_at ?? "", h.crate ?? ""].join("\u0001");
+  const key = (h) => [h.name, h.buy_price ?? "", h.bought_at ?? "", h.crate ?? "", h.dyes ? "dyed" : ""].join("\u0001");
   const seen = new Map();
   const out = [];
   for (const h of [...holdings].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))) {
@@ -269,6 +272,7 @@ export function mergeStacks(holdings) {
     const first = seen.get(k);
     if (first) {
       first.qty = (Number(first.qty) || 0) + (Number(h.qty) || 0);
+      if (h.dyes) first.dyes = (first.dyes || 0) + h.dyes;
       if (h.note && !String(first.note || "").split("; ").includes(h.note)) first.note = first.note ? `${first.note}; ${h.note}`.slice(0, 500) : h.note;
     } else {
       const copy = { ...h };

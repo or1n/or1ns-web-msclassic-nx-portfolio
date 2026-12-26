@@ -8,8 +8,8 @@
 <link rel="icon" href="/shared/assets/app-icons/nx.png" type="image/png">
 <title>MSClassic NX Portfolio</title>
 <script src="/shared/js/boot-prefs.js" data-lang="en" data-langs="en" data-theme="dark"></script>
-<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.55">
-<link rel="stylesheet" href="css/app.css?v=1.0.55">
+<link rel="stylesheet" href="/shared/design/ui.css?v=1.0.56">
+<link rel="stylesheet" href="css/app.css?v=1.0.56">
 </head>
 <body>
 <div class="frame" data-nav="left">
@@ -29,6 +29,9 @@
       </button>
       <button class="tab is-active" data-view="inventory" data-icon-img="/shared/assets/app-icons/nx-inv.png" type="button" role="tab" aria-selected="true" aria-label="Inventory" title="Inventory: what you own, what it is worth, and every cash item to add">
         Inventory
+      </button>
+      <button class="tab" data-view="fit" data-icon-img="/shared/assets/app-icons/nx.png" type="button" role="tab" aria-selected="false" aria-label="Fit" title="Fit: what you wear now and what you equipped before">
+        Fit
       </button>
       <button class="tab" data-view="crates" hidden data-icon-img="/shared/assets/app-icons/nx-crate.png" type="button" role="tab" aria-selected="false" aria-label="Crates" title="Crates: contents, official rates and what one crate is worth">
         Crates
@@ -126,6 +129,29 @@
       </div>
     </section>
 
+    <!-- Fit: equipped items -->
+    <section id="view-fit" class="view stack" aria-label="Fit">
+      <div class="stats" id="fit-summary"></div>
+      <div class="tile-surface ms-window">
+        <div class="tile__head ms-window__head">
+          <h2 class="tile__title">Current fit</h2>
+        </div>
+        <div class="tile__body stack">
+          <form class="ui-auto-grid ui-auto-grid--narrow" id="fit-add">
+            <input id="fit-name" class="input" list="fit-names" placeholder="Add an equipped item" aria-label="Equipped item name" autocomplete="off">
+            <datalist id="fit-names"></datalist>
+            <select id="fit-slot" class="select" aria-label="Where"><option value="fit">Wearing now</option><option value="closet">Wardrobe</option></select>
+            <button class="btn btn--primary" type="submit">Add</button>
+          </form>
+          <div id="fit-fit"></div>
+        </div>
+      </div>
+      <div class="tile-surface ms-window">
+        <div class="tile__head ms-window__head"><h2 class="tile__title">Wardrobe</h2><p class="small muted">Equipped before: it cannot be traded, but you can wear it again at any time.</p></div>
+        <div class="tile__body"><div id="fit-closet"></div></div>
+      </div>
+    </section>
+
     <!-- Ranking -->
     <section id="view-ranking" class="view stack" aria-label="Ranking">
       <div class="tile-surface ms-window">
@@ -183,6 +209,6 @@
 
   <div id="site-footer"></div>
 </div>
-<script type="module" src="js/app.js?v=1.0.55"></script>
+<script type="module" src="js/app.js?v=1.0.56"></script>
 </body>
 </html>

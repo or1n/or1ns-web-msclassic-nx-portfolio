@@ -7,6 +7,7 @@ import { errorBanner } from "/shared/js/data-states.mjs";
 import { cratesOf, crateStart, performance } from "./core.js";
 import { $, api, avatarView, history, load, market, meso, pct, prefs, signed, state, today, tone } from "./app-state.js";
 import { renderInfo, renderPortfolio } from "./app-portfolio.js";
+import { renderFit } from "./app-fit.js";
 import { renderCrates, renderHistory, renderMarket } from "./app-market.js";
 
 export async function switchProfile(id) {
@@ -68,6 +69,7 @@ export function renderAll() {
   renderInfo();
   syncAddDate();
   if (state.view === "inventory") { renderPortfolio(); renderMarket(); }
+  else if (state.view === "fit") renderFit();
   else if (state.view === "crates") renderCrates();
   else if (state.view === "history") renderHistory();
   else if (state.view === "ranking") renderRanking();

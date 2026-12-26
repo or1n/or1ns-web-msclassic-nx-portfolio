@@ -20,7 +20,7 @@ const BASE = location.pathname.startsWith("/nx-portfolio/") ? "/nx-portfolio" : 
 export const ITEM_TYPE = "application/x-cash-item";
 
 export const state = {
-  catalog: null, snapshots: [], holdings: [], settings: { currency: "USD", nx_per_usd: 1000 },
+  catalog: null, snapshots: [], holdings: [], equipped: [], settings: { currency: "USD", nx_per_usd: 1000 },
   profile: null, profiles: [], rankPeriod: "total", rev: 0,
   view: "inventory", sort: { column: null, dir: 1 }, group: false, open: new Set(), pfFilter: "",
   mkSort: { column: "price", dir: -1 }, mkFilter: "", mkCrate: "all", hist: "meso", crateSort: { column: "ev", dir: -1 },
@@ -70,7 +70,7 @@ let saveSeq = 0;
 async function savePortfolio(closing = false) {
   const profile = state.profile;
   if (!profile) return;
-  const r = await api("/api/portfolio", { profile, holdings: state.holdings, rev: state.rev, writer: WRITER, seq: ++saveSeq }, { keepalive: closing });
+  const r = await api("/api/portfolio", { profile, holdings: state.holdings, equipped: state.equipped, rev: state.rev, writer: WRITER, seq: ++saveSeq }, { keepalive: closing });
   if (state.profile === profile) state.rev = Math.max(state.rev, r.rev || 0);
 }
 export const me = () => state.profiles.find((p) => p.id === state.profile) || null;
@@ -101,8 +101,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // every change to your inventory can be undone and redone, several steps back and forth
 export const history = createHistory({
   limit: 60,
-  get: () => state.holdings,
-  set: (v) => { state.holdings = v; saveQuiet(); renderAfterChange(); },
+  get: () => ({ holdings: state.holdings, equipped: state.equipped }),
+  set: (v) => { state.holdings = v.holdings; state.equipped = v.equipped; saveQuiet(); renderAfterChange(); },
 });
 /** Record, change, save, redraw: the one way the inventory changes. */
 export function change(label, fn, key) {
@@ -245,6 +245,7 @@ export async function load(profileId = null) {
   state.profiles = s.profiles || [];
   state.profile = s.profile;
   state.holdings = mergeStacks(s.holdings);
+  state.equipped = s.equipped || [];
   state.rev = s.rev || 0;
   // lines saved before stacking existed are combined once (amounts added up, nothing lost)
   if (state.holdings.length !== s.holdings.length) saveQuiet();

@@ -13,7 +13,7 @@ import { send, sendFast, readJson, serveFile, guard, isSharedAsset } from "../..
 import { writeAtomic, readJsonFile } from "../../../shared/node/files.mjs";
 import { createBuildToken } from "../../../shared/node/build-token.mjs";
 import { existsSync } from "node:fs";
-import { num, str, cleanHoldings, cleanItems, checkSave, withLock } from "./lib/clean.mjs";
+import { num, str, cleanHoldings, cleanEquipped, cleanItems, checkSave, withLock } from "./lib/clean.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
@@ -94,7 +94,7 @@ async function api(req, res, url) {
     const [history, portfolio, settings] = await Promise.all([
       lean ? { snapshots: [] } : readHistory(), prof ? readJsonFile(portfolioFile(prof.id), { holdings: [] }) : { holdings: [] }, readJsonFile(FILES.settings, {}),
     ]);
-    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], rev: portfolio.rev || 0, settings, profiles: db.profiles, profile: prof?.id || null });
+    return send(res, 200, { snapshots: history.snapshots, holdings: portfolio.holdings || [], equipped: portfolio.equipped || [], rev: portfolio.rev || 0, settings, profiles: db.profiles, profile: prof?.id || null });
   }
   if (req.method === "POST" && p === "/api/profiles") {
     const body = await readJson(req);
@@ -212,7 +212,9 @@ async function api(req, res, url) {
       if (verdict === "conflict") return send(res, 409, { error: "This inventory was changed in another window: reload the page" });
       if (verdict === "old") return send(res, 200, { ok: true, rev: stored.rev || 0 });
       const rev = (stored.rev || 0) + 1;
-      await writeAtomic(portfolioFile(body.profile), JSON.stringify({ rev, writer, seq, holdings }, null, 2) + "\n");
+      // a save without the list (an older tab) keeps what is stored
+      const equipped = Array.isArray(body.equipped) ? cleanEquipped(body.equipped) : stored.equipped || [];
+      await writeAtomic(portfolioFile(body.profile), JSON.stringify({ rev, writer, seq, holdings, equipped }, null, 2) + "\n");
       return send(res, 200, { ok: true, count: holdings.length, rev });
     });
   }

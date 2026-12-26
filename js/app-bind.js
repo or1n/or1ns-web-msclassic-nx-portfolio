@@ -7,12 +7,15 @@ import { initFeedback, toast, flash } from "/shared/js/feedback.mjs";
 import { ask } from "/shared/js/dialog.mjs";
 import { initReorder, initDropZone } from "/shared/js/drag.mjs";
 import { moveHolding } from "./core.js";
+import { bindFit, equip } from "./app-fit.js";
 import { $, ITEM_TYPE, api, change, history, saveSettings, setPref, state, today, when } from "./app-state.js";
 import { addDialog, quickAdd, removeHolding, renderPortfolio, setHolding } from "./app-portfolio.js";
 import { itemInfo, profileDialog, renderCrateFilter, renderCrates, renderHistory, renderMarket, shownNames } from "./app-market.js";
 import { renderAll, renderRanking, setView, syncAddDate } from "./app-actions.js";
 
 export function bind() {
+  bindFit();
+  $("pf-table").addEventListener("click", (e) => { const b = /** @type {any} */ (e.target).closest("[data-equip]"); if (b) equip(b.dataset.equip); });
   initTheme({ button: $("theme-btn"), icon: $("theme-icon") });
   initTabs($("tabs"), setView);
   document.getElementById("history-btn")?.addEventListener("click", () => setView(state.view === "history" ? "inventory" : "history"));
@@ -181,7 +184,7 @@ export function bind() {
     }
   });
   $("export").addEventListener("click", (e) => {
-    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), holdings: state.holdings, snapshots: state.snapshots, settings: state.settings }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), holdings: state.holdings, equipped: state.equipped, snapshots: state.snapshots, settings: state.settings }, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `cash-portfolio-${today()}.json`;
