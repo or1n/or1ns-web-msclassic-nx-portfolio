@@ -8,7 +8,7 @@ import { treeTableView } from "/shared/js/tree-table.mjs";
 import { html, fresh, draw, nothing } from "/shared/js/view.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
-import { CURRENCIES, latestPrices, valueRows, totals, byCrate, sortHoldingRows, crateLabel, cratesOf, newestRate, crateStart, releaseLabel, priceOn, dateForPrice, parseMeso } from "./core.js";
+import { CURRENCIES, latestPrices, valueRows, totals, byCrate, sortHoldingRows, crateLabel, cratesOf, newestRate, crateStart, releaseLabel, priceOn, dateForPrice, parseMeso, addedLine, mesoVsMoney } from "./core.js";
 import { $, INS, INS_META, TRASH, TT_CHEV, adviceView, avatarView, change, crateIcon, fc, fmtPer1k, full, history, iconImg, ins, market, me, meso, money, num0, pct, prefs, showMoney, signed, state, today, tone, when } from "./app-state.js";
 import { addDateFor } from "./app-actions.js";
 
@@ -53,10 +53,10 @@ const PF_COLS = [
   { key: "bought", label: "Bought", width: "128px", tip: "Release (the crate's first day) or a date; it picks the money rate for what you paid." },
   { key: "price", label: "Price", width: "80px", cls: "num", tip: "The typical market price now, each. Hover for its 24-hour change." },
   { key: "value", label: "Worth", width: "88px", cls: "num", tip: "Price now × amount." },
-  { key: "pl", label: "Gain", width: "92px", cls: "num", tip: "Worth minus what you paid, in meso." },
+  { key: "pl", label: "Gain", width: "92px", cls: "num", tip: "Worth after the 3% market tax, minus what you paid, in meso." },
   { key: "plPct", label: "Gain %", width: "76px", cls: "num", tip: "Gain as a share of what you paid: sort on it to see your best investments." },
   { key: "worn", label: "Worn", width: "84px", cls: "num", tip: "Characters wearing it (ClassicRank, all time). A worn copy can never be traded again: it is gone from the market." },
-  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days. Hover for the numbers." },
+  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell from the 30-day forecast, and under it what look-alike items did in 30 days. Hover for the numbers." },
   { key: "valueFx", label: "Worth $", width: "84px", cls: "num", money: true, tip: "Worth in real money at the newest rate." },
   { key: "plFx", label: "Gain $", width: "88px", cls: "num", money: true, tip: "Real money now minus real money then: a meso gain can be a loss once meso lose value." },
   { key: "actions", label: "", width: "116px", cls: "c-act", tip: "" },
@@ -74,21 +74,20 @@ function renderSummary() {
   const rows = valueRows(state.holdings, state.catalog, market(), cur());
   const t = totals(rows);
   const r = newestRate(market(), cur());
-  const infl = rows.find((x) => x.inflation != null)?.inflation ?? null;
-  const oldest = rows.filter((x) => x.buyRate).sort((a, b) => a.buyRate.taken_at.localeCompare(b.buyRate.taken_at))[0];
+  const vs = mesoVsMoney(rows), infl = vs?.inflation ?? null;
   const stat = (label, value, note = "", cls = "", tip = "") => html`<div class="stat" title=${tip || nothing}><div class="stat__label">${label}</div><div class=${`stat__value ${cls}`}>${value}</div>${note ? html`<div class="stat__note">${note}</div>` : ""}</div>`;
-  const sells = rows.filter((x) => ins(x.item.name)?.action === "sell").length;
+  const sells = new Set(rows.filter((x) => ins(x.item.name)?.action === "sell").map((x) => x.item.name)).size;
   fresh([
     INS_META?.nx_rate ? stat("NX rate", nxPer1k(INS_META.nx_rate), "median of the items bought with NX", "", "Price ÷ NX price over every NX item with 5+ sales") : "",
-    INS.size ? stat("To let go", String(sells), "items scoring under the Cash Shop average", sells ? "down" : "", "Advice 'sell': their forecast is under the average Cash Shop item; selling frees mesos for items that rise") : "",
+    INS.size ? stat("To let go", String(sells), "items the advice says to sell", sells ? "down" : "", "Advice 'sell': the 30-day forecast (look-alike items, or the trend when there are too few) says selling is better than holding") : "",
     stat("Worth now", meso(t.value), `${t.count} lines · ${t.qty} items${t.unpriced ? ` · ${t.unpriced} without a price` : ""}`, "", full(t.value)),
     stat("Paid", meso(t.cost), "what you entered", "", full(t.cost)),
-    stat("Gain in meso", signed(t.pl, meso), pct(t.plPct), tone(t.pl), full(t.pl)),
+    stat("Gain in meso", signed(t.pl, meso), t.plPct == null ? "after 3% tax" : `${pct(t.plPct)} after 3% tax`, tone(t.pl), full(t.pl)),
     ...(showMoney() ? [
     stat(`Worth in ${cur()}`, money(t.valueFx), r ? fmtPer1k(r.rate) : "press Get meso price"),
     stat(`Gain in ${cur()}`, money(t.plFx), t.plFxPct != null ? pct(t.plFxPct) : "needs a rate at buy time", tone(t.plFx),
-      "Real money now minus what you paid in real money then."),
-    stat("Meso vs money", infl == null ? "—" : pct(infl), oldest ? `since ${oldest.buyRate.taken_at.slice(0, 10)}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
+      "Real money a sale now would leave (after the 3% tax) minus what you paid in real money then."),
+    stat("Meso vs money", infl == null ? "—" : pct(infl), vs ? `since ${vs.since}: ${infl > 0 ? "meso lost value" : infl < 0 ? "meso gained value" : "no change"}` : "needs two rates",
       infl > 0 ? "is-down" : infl < 0 ? "is-up" : "", "How many more meso one unit of money buys now than at your oldest purchase."),
     ] : []),
   ], $("summary"));
@@ -206,8 +205,8 @@ export function setHolding(id, field, raw) {
     if (field === "qty") x.qty = Math.max(0, Math.round(Number(raw) || 0));
     else if (field === "bought_mode") { x.bought_at = raw === "release" ? "release" : today(); x.date_set = raw === "release"; x.price_set ??= x.buy_price != null; }
     else if (field === "buy_price") { x.buy_price = parseMeso(raw); x.price_set = x.buy_price != null; x.date_set ??= x.bought_at != null;   // older lines: what is there counts as typed
-      if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) x.bought_at = d; } }
-    else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; x.price_set ??= x.buy_price != null; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) x.buy_price = Math.round(v); } }
+      if (x.price_set && !x.date_set) { const d = dateForPrice(market(), x.name, x.buy_price); if (d) { x.bought_at = d; toast(`Bought set to ${d}, the day the price was closest to that.`, { tone: "info" }); } } }
+    else if (field === "bought_at") { x.bought_at = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null; x.date_set = !!x.bought_at; x.price_set ??= x.buy_price != null; if (x.date_set && !x.price_set) { const v = priceOn(market(), x.name, x.bought_at); if (v != null) { x.buy_price = Math.round(v); toast(`Paid set to that day's market price, ${meso(x.buy_price)}. Change it if you paid something else.`, { tone: "info" }); } } }
   }, id);   // you only need to remember one of the two: the price paid gives the day it cost that, the day gives that day's price
 }
 
@@ -229,7 +228,6 @@ export function addHolding({ name, qty = 1, buy_price = null, bought_at = today(
 }
 
 export async function addDialog(preset = "") {
-  const prices = latestPrices(market());
   const options = state.catalog.items.map((i) => html`<option value=${i.name}></option>`);
   const ok = await ask({
     title: "Add an item",
@@ -245,7 +243,7 @@ export async function addDialog(preset = "") {
       </div>
       <label class="field"><span class="field__label">Crate</span><select class="select" name="crate"><option value="">Found from the item</option>${state.catalog.crates.map((c) => html`<option value=${c.id}>${crateText(c)}</option>`)}</select></label>
       <label class="field"><span class="field__label">Note</span><input class="input" name="note" placeholder="Optional"></label>
-      <p class="small muted" id="add-price">Leave “Paid” empty to use today's price.</p>
+      <p class="small muted" id="add-price">Leave “Paid” empty if you do not know it: no gain is counted until you enter it.</p>
     </div>`,
   });
   const d = document.querySelector("dialog.ask");
@@ -256,7 +254,7 @@ export async function addDialog(preset = "") {
   if (!item) { toast(`“${name}” is not in the item list. Pick a name from the suggestions.`, { tone: "warn" }); return; }
   const paid = parseMeso(v("paid"));
   if (paid == null && v("paid").trim()) { toast(`"${v("paid")}" is not a meso amount. Type it like 9.5M or 250K.`, { tone: "warn" }); return; }
-  const fields = { name: item.name, qty: Math.max(1, Math.round(Number(v("qty")) || 1)), buy_price: paid ?? prices.get(item.name)?.typical ?? null, bought_at: v("date") || today(), crate: v("crate") || null, note: v("note").trim(), price_set: paid != null, date_set: !!v("date") && v("date") !== today() };
+  const fields = addedLine({ name: item.name, qty: Math.max(1, Math.round(Number(v("qty")) || 1)), paid, bought_at: v("date") || today(), crate: v("crate") || null, note: v("note").trim(), date_set: !!v("date") && v("date") !== today() });
   if (unreleased(item.name, fields.crate)) return;
   let id;
   change(`add ${item.name}`, () => { id = addHolding(fields); });
@@ -264,15 +262,14 @@ export async function addDialog(preset = "") {
 }
 
 export function quickAdd(name) {
-  const p = latestPrices(market()).get(name);
   let id;
   const bought = addDateFor(name);
   if (unreleased(name)) return;
-  if (!change(`add ${name}`, () => { id = addHolding({ name, buy_price: p?.typical ?? null, bought_at: bought, date_set: prefs().add_date !== "today" }); }, name)) return;
+  if (!change(`add ${name}`, () => { id = addHolding(addedLine({ name, paid: null, bought_at: bought, date_set: prefs().add_date !== "today" })); }, name)) return;
   // stacking may have merged it into an existing line: light that one up
   id = state.holdings.find((h) => h.id === id)?.id || state.holdings.find((h) => h.name === name && h.bought_at === bought)?.id;
   flashRow(id);
-  toast(`${name} added${p ? ` at ${meso(p.typical)}` : ""}.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
+  toast(`${name} added. Enter what you paid to see its gain.`, { tone: "good", action: { label: "Undo", run: () => history.undo() } });
 }
 
 export function removeHolding(id) {
@@ -305,6 +302,6 @@ export const MK_COLS = [
   { key: "worn", label: "Worn", width: "80px", cls: "num", tip: "Characters wearing it (ClassicRank, all time): copies that can never be traded again." },
   { key: "volume", label: "Volume", width: "90px", cls: "num", tip: "Mesos that changed hands: the biggest of the sales seen one by one, meso.watch's volume, or sold ever × median sold price." },
   { key: "nx", label: "🪙 per 1K NX", width: "110px", cls: "num", tip: "For items bought with NX: what 1,000 NX of it costs in mesos. Green: fewer mesos than the median NX item (a good buy for mesos); red: more." },
-  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell against the average Cash Shop item with its 30-day forecast, and under it what look-alike items did in 30 days." },
+  { key: "advice", label: "Advice · 30 d", width: "130px", tip: "buy / hold / sell from the 30-day forecast, and under it what look-alike items did in 30 days." },
 
 ];

@@ -59,7 +59,7 @@ const vr = valueRows(holdings, catalog, snaps, "USD");
 const a = vr[0];
 assert.equal(a.value, 24_000_000);
 assert.equal(a.cost, 18_000_000);
-assert.equal(a.pl, 6_000_000);
+assert.equal(a.pl, 5_280_000, "a sale leaves 97% of 24M, less the 18M paid");
 assert.ok(Math.abs(a.costFx - 1.8) < 1e-9, "18M meso at 10M/$ = $1.80");
 assert.ok(Math.abs(a.valueFx - 1.6) < 1e-9, "24M meso at 15M/$ = $1.60");
 assert.ok(a.plFx < 0, "a meso gain can be a real-money loss");
@@ -108,7 +108,7 @@ const ps = [
   { taken_at: "2026-11-09T00:00:00.000Z", rates: {}, items: [{ name: "X", typical: 150 }] },
 ];
 const hx = [{ name: "X", qty: 2, buy_price: 50 }];
-assert.deepEqual(performance(hx, ps, "total"), { value: 300, change: 200, pct: 2 });
+assert.deepEqual(performance(hx, ps, "total"), { value: 300, change: 191, pct: 1.91 });
 assert.deepEqual(performance(hx, ps, "week"), { value: 300, change: 100, pct: 0.5 });
 assert.equal(performance(hx, ps, "day").change, 100);
 

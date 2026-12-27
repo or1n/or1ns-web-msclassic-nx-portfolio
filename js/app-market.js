@@ -10,7 +10,7 @@ import { html, render, draw, fresh, nothing, sty } from "/shared/js/view.mjs";
 import { renderSeriesChart, pointsTable, seriesColor, COLORS as CHART_COLORS } from "/shared/js/chart.mjs";
 import { emptyState } from "/shared/js/data-states.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
-import { latestPrices, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory, crateLabel, cratesOf, newestRate, itemSeries, crateStart } from "./core.js";
+import { latestPrices, crateStats, chanceAtLeast, portfolioSeries, purchaseHistory, crateLabel, cratesOf, newestRate, itemSeries, crateStart, boughtDate, netSale } from "./core.js";
 import { $, CHEV, INFL, LEDGER, SHOP, adviceView, api, avatarView, crateIcon, fc, full, iconImg, inflAt, ins, market, me, meso, money, num0, pct, per1k, shortWindow, signed, state, tone, when } from "./app-state.js";
 import { MK_COLS, crateText, cur, itemByName, nxPer, quickAdd } from "./app-portfolio.js";
 import { switchProfile } from "./app-actions.js";
@@ -42,7 +42,7 @@ export function renderMarket() {
   if (get) rows.sort((a, b) => { const x = get(a), y = get(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   $("mk-count").textContent = `${rows.length} items`;
   const head = MK_COLS.map((c) => c.sort === false ? html`<th ${sty(`width:${c.width}`)}></th>` : html`<th class=${c.cls || ""} ${sty(`width:${c.width}`)} aria-sort=${column === c.key ? (dir > 0 ? "ascending" : "descending") : "none"}><button type="button" class="tt-sort" data-mksort=${c.key} title=${`${c.tip} Click to sort.`}>${c.label}</button></th>`);
-  const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_now)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
+  const extra = (x, name) => html`<td class="num">${num0(x?.sold_total)}</td><td class="num">${num0(x?.listed_total)}</td><td class="num" title=${x?.worn_7d != null ? `7 days ${num0(x.worn_7d)}` : ""}>${num0(x?.worn)}</td><td class="num" title=${full(x?.volume)}>${meso(x?.volume)}</td><td class="num">${x?.nx_rate ? html`<span class=${x.nx_deal && x.nx_deal !== "fair" ? (x.nx_deal.startsWith("cheap") ? "up" : "down") : ""}>${nxPer1k(x.nx_rate)}</span>` : "—"}</td><td>${adviceView(x)}<div class="small">${forecastView(fc(name))}</div></td>`;
   shownNames = rows.map((r) => r.i.name);
   const rowTpl = (r) => html`<tr data-item=${r.i.name} data-owned=${r.owned} draggable="true" class=${r.owned ? "is-owned" : ""} title="Drag onto Inventory to add it">
       <td><button class="icon-btn icon-btn--soft" type="button" data-add=${r.i.name} aria-label=${`Add ${r.i.name}`} title="Add one at today's price (Shift+click: set amount, price and date first)">+</button></td>
@@ -194,15 +194,15 @@ export function renderHistory() {
     series = state.holdings.map((h) => {
       const col = seriesColor(state.holdings.indexOf(h));   // one colour per item
       const paid = Number(h.buy_price) || null;
-      return { key: h.id, name: h.name, color: col, points: keep(itemSeries(market(), h.name).map((p) => ({ t: Date.parse(p.t), y: p.price, note: paid ? `${p.price >= paid ? "+" : ""}${Math.round((p.price / paid - 1) * 100)}% against the ${meso(paid)} you paid` : "" })), releaseOf(h)) };
+      return { key: h.id, name: h.name, color: col, points: keep(itemSeries(market(), h.name).map((p) => ({ t: Date.parse(p.t), y: p.price, note: paid ? `${netSale(p.price) >= paid ? "+" : ""}${Math.round((netSale(p.price) / paid - 1) * 100)}% after tax against the ${meso(paid)} you paid` : "" })), releaseOf(h)) };
     }).filter((x) => x.points.length);
   } else {
-    const all = portfolioSeries(state.holdings, market(), cur()).filter((p) => (moneyMode ? p.valueFx != null : true));
+    const all = portfolioSeries(state.holdings, market(), cur(), { index: INFL ? inflAt : null, boughtOn: (h) => boughtDate(h, crateOf(h)) }).filter((p) => (moneyMode ? p.valueFx != null : true));
     series = [
       { key: "worth", name: moneyMode ? `Worth in ${cur()}` : "Worth (meso)", cls: "s-worth", points: keep(all.map((p) => ({ t: p.t, y: moneyMode ? p.valueFx : p.value }))) },
       ...(moneyMode || !LEDGER?.series?.length ? [] : [{ key: "ledger", name: "Worth by the hub's daily prices (meso)", color: seriesColor(1), points: keep(LEDGER.series.filter((d) => !d.held || d.items >= d.held * 0.9).map((d) => ({ t: Date.parse(d.day + "T12:00:00Z"), y: d.value }))) }]),
       ...(moneyMode ? [] : [{ key: "paid", name: "Paid (meso)", cls: "s-paid is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.cost }))) }]),
-      ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => { const a0 = inflAt(all[0].t), a1 = inflAt(p.t); return a0 && a1 ? { t: p.t, y: p.cost * a1 / a0 } : null; }).filter(Boolean)) }]),
+      ...(moneyMode || !INFL ? [] : [{ key: "infl", name: "Paid, if it had only kept up with inflation", color: "#ff9f43", cls: "is-dashed", points: keep(all.map((p) => ({ t: p.t, y: p.adj }))) }]),
     ];
   }
   const segBtn = (attr, k, l, on) => html`<button type="button" class=${`seg__btn${on ? " is-active" : ""}`} data-by=${attr === "by" ? k : nothing} data-range=${attr === "range" ? k : nothing} aria-pressed=${String(on)}>${l}</button>`;

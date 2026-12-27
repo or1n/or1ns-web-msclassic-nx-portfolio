@@ -32,13 +32,13 @@ Wide screens: the same page at 2560 wide.
 | --- | --- |
 | **Summary** | The NX rate, items to let go, what the portfolio is worth now, what you paid, the gain in meso and in euro, and the meso against money change. All numbers come from the hub. |
 | **Read the Cash inventory** | Open the Cash inventory in the game and let the page read it; the items it finds are matched on their game id. |
-| **Inventory** | Your holdings as lines, shown all together, by crate or as a grid: quantity, price paid, price now, worth, gain and gain in percent. Filter, undo and redo, add an item, or drag cash items in and drag rows to set your own order. |
+| **Inventory** | Your holdings as lines, shown all together, by crate or as a grid: quantity, price paid (only what you type), price now, worth, gain and gain in percent (after the 3% market tax). Filter, undo and redo, add an item, or drag cash items in and drag rows to set your own order. |
 | **Fit and equipped** | A character window with the cash slots beside everything you have equipped, worn or not. One click wears or takes off (with Undo). Totals for all equipped, the current fit and what is not worn. Equipped items can never be traded, so they stay out of the inventory and its worth; their market price is shown for interest. |
 | **Dyes** | A dyed item carries its dye count. Each dye costs 5 of the cheapest crate item at today's price, shown apart and added to what you paid. |
 | **Cash items** | Every Cash Shop item with its newest price, ready to add to the inventory. |
 | **Crates compared** | Hidden at the moment (the tab is not shown). Each crate's worth of one, per 1K NX and against its list price in euro, with its best item. The crate dates and rates come from the hub. |
 | **Ranking** | Hidden at the moment (the tab is not shown). Every profile on this PC ranked on percentage gain, meso gain and biggest inventory, by total, month, week or day. |
-| **Portfolio over time** | Worth and paid over time in meso or money, total, per crate or per item, with the market drift shown so a gain is only real if it beats it. |
+| **Portfolio over time** | Worth and paid over time in meso or money, total, per crate or per item, with the market drift shown, each purchase grown from its own day, so a gain is only real if it beats it. |
 | **Light theme** | The same tiles in the light theme. |
 | **Loader** | A ring with the percent, the time left, the page title and what is being read while the page starts. |
 

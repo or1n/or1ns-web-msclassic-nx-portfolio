@@ -12,6 +12,19 @@ import { scrapDye } from "./outfit.js";
 // whether meso inflation ate a meso gain.
 
 export const CURRENCIES = { USD: "$", EUR: "€" };
+// every sale on the market pays the market tax: gains are always counted on what a sale leaves
+import { afterTax as netSale } from "../../../../shared/js/market-tax.mjs";
+export { netSale };
+
+/** The fields of a newly added line that depend on what was typed: a price paid is never filled in for you. */
+/** @template {{ paid?: number | null }} T @param {T} fields @returns {Omit<T, "paid"> & { buy_price: number | null, price_set: boolean }} */
+export function addedLine({ paid = null, ...line }) { return { ...line, buy_price: paid, price_set: paid != null }; }
+
+/** How meso per unit of money changed since the oldest purchase with a rate: the change and the date come from that one row. */
+export function mesoVsMoney(rows) {
+  const first = rows.filter((r) => r.buyRate && r.inflation != null).sort((a, b) => a.boughtOn.localeCompare(b.boughtOn))[0];
+  return first ? { inflation: first.inflation, since: first.boughtOn } : null;
+}
 
 const byTime = (snapshots) => [...snapshots].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
 const ITEMS = new WeakMap();   // snapshot -> name -> its first row
@@ -130,15 +143,17 @@ export function valueRows(holdings, catalog, snapshots, currency = "USD") {
     const dyeCost = (Number(h.dyes) || 0) * (scrap?.each ?? 0);
     const cost = h.buy_price != null && h.buy_price !== "" ? Number(h.buy_price) * qty + dyeCost : null;
     const value = price != null ? price * qty : null;
-    const pl = value != null && cost != null ? value - cost : null;
+    const pl = value != null && cost != null ? netSale(value) - cost : null;
     const boughtOn = boughtDate(h, crate);
     const buy = boughtOn ? rateAt(snapshots, currency, boughtOn) : null;
     const costFx = cost != null && buy ? cost / buy.rate : null;
     const valueFx = value != null && now ? value / now.rate : null;
+    const netFx = valueFx != null ? netSale(valueFx) : null;
     return {
       h, item, crate, qty, dyeCost, price, priced_at: p?.taken_at ?? null, change_24h: p?.change_24h ?? null, trend_7d: p?.trend_7d ?? null,
       cost, value, pl, plPct: pl != null && cost ? pl / cost : null,
-      costFx, valueFx, plFx: costFx != null && valueFx != null ? valueFx - costFx : null,
+      costFx, valueFx, plFx: costFx != null && netFx != null ? netFx - costFx : null,
+      boughtOn,
       // how much more meso one unit of money buys now than when you bought: > 0 means meso lost value
       inflation: buy && now ? now.rate / buy.rate - 1 : null,
       buyRate: buy, nowRate: now,
@@ -156,7 +171,7 @@ export function totals(rows) {
   // the P/L percentage only over rows that have both a cost and a value
   const both = rows.filter((r) => r.cost != null && r.value != null);
   const c = both.reduce((s, r) => s + r.cost, 0);
-  t.plPct = c ? both.reduce((s, r) => s + r.value, 0) / c - 1 : null;
+  t.plPct = c ? both.reduce((s, r) => s + r.pl, 0) / c : null;
   t.unpriced = rows.filter((r) => r.price == null).length;
   return t;
 }
@@ -192,7 +207,7 @@ export function crateStats(catalog, snapshots, holdings = []) {
       return { ...i, price: p?.typical ?? null, sales: p?.sales ?? null, owned: holdings.filter((h) => h.name === i.name).reduce((s, h) => s + (Number(h.qty) || 0), 0) };
     });
     const priced = items.filter((i) => i.price != null && i.rate != null);
-    const ev = priced.length ? priced.reduce((s, i) => s + (i.rate / 100) * i.price, 0) : null;
+    const ev = priced.length ? netSale(priced.reduce((s, i) => s + (i.rate / 100) * i.price, 0)) : null;
     const coverage = priced.reduce((s, i) => s + i.rate, 0) / 100;
     const sorted = [...priced].sort((a, b) => b.price - a.price);
     const nx = c.price_unit === "NX" ? c.price_nx : null;
@@ -218,7 +233,7 @@ export function chanceAtLeast(stats, meso) {
  * One pass over the imports in time order, keeping the last price of each held item and the last money rate.
  * -> [{ t, value, cost, valueFx, rate }]
  */
-export function portfolioSeries(holdings, snapshots, currency = "USD") {
+export function portfolioSeries(holdings, snapshots, currency = "USD", { index = null, boughtOn = (h) => (/^\d{4}-\d{2}-\d{2}$/.test(h.bought_at || "") ? h.bought_at : null) } = {}) {
   const list = byTime(snapshots);
   const names = new Set(holdings.map((h) => h.name)), prices = new Map(), out = [];
   let rate = ratesOf(snapshots, currency)[0]?.rates[currency] ?? null;   // before your first rate: the first rate
@@ -228,16 +243,21 @@ export function portfolioSeries(holdings, snapshots, currency = "USD") {
       for (const n of names) { const p = itemOf(list[j], n)?.typical; if (p != null && !seen.has(n)) { seen.add(n); prices.set(n, p); } }
       if (list[j].rates?.[currency] > 0) rate = list[j].rates[currency];
     }
-    let value = 0, cost = 0, any = false;
+    let value = 0, cost = 0, adj = 0, any = false;
     for (const h of holdings) {
       if (h.bought_at && h.bought_at !== "release" && h.bought_at > t.slice(0, 10)) continue;
       const p = prices.get(h.name);
       if (p == null) continue;
       any = true;
       value += p * (Number(h.qty) || 0);
-      cost += (Number(h.buy_price) || 0) * (Number(h.qty) || 0);
+      const paid = (Number(h.buy_price) || 0) * (Number(h.qty) || 0);
+      cost += paid;
+      if (index) {   // what was paid, grown by the market's inflation since that purchase's own day (unknown day: the first point)
+        const d = boughtOn(h), from = index(d ? Date.parse(d + "T12:00:00Z") : Date.parse(list[0].taken_at)), to = index(Date.parse(t));
+        adj += from && to ? paid * to / from : paid;
+      }
     }
-    if (any) for (let k = i; k < j; k++) out.push({ t: Date.parse(t), value, cost, valueFx: rate ? value / rate : null, rate });
+    if (any) for (let k = i; k < j; k++) out.push({ t: Date.parse(t), value, cost, valueFx: rate ? value / rate : null, rate, ...(index ? { adj } : {}) });
   }
   return out;
 }
@@ -282,7 +302,6 @@ export function mergeStacks(holdings) {
   }
   return out;
 }
-
 /**
  * How one portfolio did: its worth now and its change.
  *   period "total": against what was paid (gain in meso and %).
@@ -301,7 +320,7 @@ export function performance(holdings, snapshots, period = "total") {
       if (p == null) continue;
       any = true;
       value += p * (Number(h.qty) || 0);
-      if (h.buy_price != null) { anyBase = true; base += Number(h.buy_price) * (Number(h.qty) || 0); matchedPaid += p * (Number(h.qty) || 0); }
+      if (h.buy_price != null) { anyBase = true; base += Number(h.buy_price) * (Number(h.qty) || 0); matchedPaid += netSale(p * (Number(h.qty) || 0)); }
     }
   } else {
     const then = new Date(Date.parse(lastAt) - PERIOD_DAYS[period] * 864e5).toISOString();
@@ -321,7 +340,6 @@ export function performance(holdings, snapshots, period = "total") {
   const change = anyBase ? (period === "total" ? matchedPaid : matched) - base : null;
   return { value, change, pct: anyBase && base ? change / base : null };
 }
-
 /** Move one holding to another place in your own order; returns the new order (ids). */
 export function moveHolding(ids, id, beforeId) {
   const out = ids.filter((x) => x !== id);
@@ -329,7 +347,6 @@ export function moveHolding(ids, id, beforeId) {
   out.splice(at < 0 ? out.length : at, 0, id);
   return out;
 }
-
 /** Snapshot from parsed CSV rows. */
 export function buildSnapshot(rows, { takenAt = new Date(), rates = {} } = {}) {
   const clean = {};
@@ -342,7 +359,6 @@ export function buildSnapshot(rows, { takenAt = new Date(), rates = {} } = {}) {
     })),
   };
 }
-
 /**
  * Every purchase on its own line, with what it did over time: paid, worth now, gain, and the market change of that
  * item over the last day / week / month (from your imports). Newest purchase first.
@@ -363,12 +379,11 @@ export function purchaseHistory(holdings, snapshots, catalogCrate = () => null) 
     const bought = boughtDate(h, catalogCrate(h));
     const now = lastAt ? priceAt(list, h.name, lastAt) : null;
     const paid = h.buy_price != null ? Number(h.buy_price) * qty : null;
-    const pl = now != null && paid != null ? now * qty - paid : null;
+    const pl = now != null && paid != null ? netSale(now * qty) - paid : null;
     return { id: h.id, name: h.name, qty, bought, paid, now: now != null ? now * qty : null, pl, pct: pl != null && paid ? pl / paid : null,
       day: change(h.name, 1), week: change(h.name, 7), month: change(h.name, 30), days: bought ? Math.floor((Date.now() - Date.parse(bought)) / 864e5) : null };
   }).sort((a, b) => (b.bought || "").localeCompare(a.bought || ""));
 }
-
 /** The market price of an item on a day (the latest typical price on or before it; else the first one after). */
 export function priceOn(snapshots, name, date) {
   let before = null, after = null;

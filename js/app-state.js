@@ -7,7 +7,7 @@ import { html, draw, nothing } from "/shared/js/view.mjs";
 import { loadInto } from "/shared/js/lazy-section.mjs";
 import { itemIcon } from "/shared/js/item-icon.mjs";
 import { createHistory } from "/shared/js/history.mjs";
-import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice, parseMeso, mesoRateSnapshots, cratesOf, crateStart } from "./core.js";
+import { CURRENCIES, crateLabel, mergeStacks, priceOn, dateForPrice, parseMeso, mesoRateSnapshots, cratesOf, crateStart, addedLine } from "./core.js";
 import { mountInvCapture } from "./inv-capture.js";
 import { addHolding, cur } from "./app-portfolio.js";
 import { profileDialog } from "./app-market.js";
@@ -198,7 +198,7 @@ export const fc = (name) => FC.get(String(name).toLowerCase()) || null;
 export const num0 = (n) => (n == null ? "—" : Math.round(n).toLocaleString("en-US"));
 export function adviceView(x) {
   if (!x?.action) return html`<span class="muted small">—</span>`;
-  const tip = `Score ${x.score}/100 against the average Cash Shop item. Forecast 30 days: ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}% (${meso(x.predict_30d)}). Worn ${num0(x.worn)} (7 days ${num0(x.worn_7d)}), ever listed ${num0(x.listed_now)}, sold ${num0(x.sold_total)}.`;
+  const tip = `Score ${x.score}/100 (how good it looks to hold). Forecast 30 days: ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}% (${meso(x.predict_30d)}). Worn ${num0(x.worn)} (7 days ${num0(x.worn_7d)}), ever listed ${num0(x.listed_now)}, sold ${num0(x.sold_total)}.`;
   return html`<span class=${`badge badge--delta ${x.action === "buy" ? "up" : x.action === "sell" ? "down" : ""}`} title=${tip}>${x.action} · ${x.predict_pct > 0 ? "+" : ""}${x.predict_pct}%</span>`;
 }
 async function loadHubHistory() {
@@ -283,7 +283,7 @@ function mountCapture() {
       if (paid == null && String(price || "").trim()) { toast(`"${price}" is not a meso amount. Type it like 9.5M or 250K.`, { tone: "warn" }); return; }
       change(`add ${qty} ${name} from the game`, () => {
         const day = date || (paid != null ? dateForPrice(market(), name, paid) : null) || today();
-        addHolding({ name, qty, buy_price: paid ?? priceOn(market(), name, day) ?? null, bought_at: day, price_set: paid != null, date_set: !!date });
+        addHolding(addedLine({ name, qty, paid, bought_at: day, date_set: !!date }));
       });
     },
   });

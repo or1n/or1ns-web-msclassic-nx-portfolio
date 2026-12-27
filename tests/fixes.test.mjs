@@ -69,7 +69,7 @@ test("a hub history day changes only the price", () => {
 
 test("the money gain percent leaves out lines without a money gain", () => {
   const rows = valueRows([{ name: "A", qty: 1, buy_price: 100, bought_at: "2026-12-01" }, { name: "B", qty: 1, buy_price: 900, bought_at: "2026-12-01" }], catalog, [snap("01", { A: 100 }, { USD: 10 }), snap("02", { A: 200 })], "USD");
-  assert.equal(totals(rows).plFxPct, 1);
+  assert.ok(Math.abs(totals(rows).plFxPct - 0.94) < 1e-9, "200 sold leaves 194 on 100 paid");
 });
 
 test("merged lines keep both notes", () => {
