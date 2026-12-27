@@ -80,7 +80,7 @@ Wide screens: the same page at 2560 wide.
 
 **Loader**
 
-<img src="docs/screenshots/f9-loader.png" width="900" alt="Loader">
+<img src="docs/screenshots/f9-loader.png" width="462" alt="Loader">
 
 </details>
 
