@@ -16,15 +16,11 @@
 
 Screenshots use sample inventory; holdings are covered; dark theme.
 
-<details>
-<summary><b>More screenshots (1)</b></summary>
-<br>
+### More screenshots
 
 Wide screens: the same page at 2560 wide.
 
 <img src="docs/screenshots/nx-portfolio-2560.png" width="900" alt="NX Portfolio">
-
-</details>
 
 ## Features
 
@@ -42,47 +38,42 @@ Wide screens: the same page at 2560 wide.
 | **Light theme** | The same tiles in the light theme. |
 | **Loader** | A ring with the percent, the time left, the page title and what is being read while the page starts. |
 
-<details>
-<summary><b>Feature screenshots (9)</b></summary>
-<br>
+### Feature screenshots
 
 **Summary**
 
-<img src="docs/screenshots/f1-summary.png" width="900" alt="Summary">
+<img src="docs/screenshots/f1-summary.png" width="638" alt="Summary">
 
 **Read the Cash inventory**
 
-<img src="docs/screenshots/f2-read-inventory.png" width="900" alt="Read the Cash inventory">
+<img src="docs/screenshots/f2-read-inventory.png" width="639" alt="Read the Cash inventory">
 
 **Inventory**
 
-<img src="docs/screenshots/f3-inventory.png" width="900" alt="Inventory">
+<img src="docs/screenshots/f3-inventory.png" width="639" alt="Inventory">
 
 **Cash items**
 
-<img src="docs/screenshots/f4-cash-items.png" width="900" alt="Cash items">
+<img src="docs/screenshots/f4-cash-items.png" width="639" alt="Cash items">
 
 **Crates compared**
 
-<img src="docs/screenshots/f5-crates.png" width="900" alt="Crates compared">
+<img src="docs/screenshots/f5-crates.png" width="614" alt="Crates compared">
 
 **Ranking**
 
-<img src="docs/screenshots/f7-ranking.png" width="900" alt="Ranking">
+<img src="docs/screenshots/f7-ranking.png" width="639" alt="Ranking">
 
 **Portfolio over time**
 
-<img src="docs/screenshots/f6-portfolio-over-time.png" width="900" alt="Portfolio over time">
+<img src="docs/screenshots/f6-portfolio-over-time.png" width="639" alt="Portfolio over time">
 
-**Light theme**
-
-<img src="docs/screenshots/f8-light-summary.png" width="900" alt="Light theme">
-
-**Loader**
-
-<img src="docs/screenshots/f9-loader.png" width="462" alt="Loader">
-
-</details>
+<table>
+<tr>
+<td valign="top"><b>Light theme</b><br><br><img src="docs/screenshots/f8-light-summary.png" width="638" alt="Light theme"></td>
+<td valign="top"><b>Loader</b><br><br><img src="docs/screenshots/f9-loader.png" width="130" alt="Loader"></td>
+</tr>
+</table>
 
 ## How it is built
 
@@ -97,16 +88,12 @@ Wide screens: the same page at 2560 wide.
 | **Safety** | Shared server guard: security headers, cross-site write check, rate limit with timed blocks; answers only to its own page |
 | **Quality** | `node:test` files next to the code; type check, lint, raw-HTML and secret scan before every release |
 
-<details>
-<summary><b>Coding notes</b></summary>
-<br>
+### Coding notes
 
 - Portfolio maths and prices stay on the hub; the page keeps only what you entered, with undo and redo.
 - Editing redraws only the rows that changed; scroll, focus and caret stay where they were.
 - Saves are batched (350 ms and on tab hide); a save over a newer one from another tab is refused.
 - Money values use the meso price reads the hub holds; old imports keep their own rates.
-
-</details>
 
 ## Run
 
