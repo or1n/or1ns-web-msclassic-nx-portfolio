@@ -1,13 +1,13 @@
 // Builds data/catalog.json: every Cash Shop item meso.watch lists, the crates they come from (with Nexon's
-// official rates where Nexon still publishes them), and local copies of every icon, so the app never depends on
+// official rates where Nexon still publishes them), pictures come from the game extract, never from
 // someone else's image links.
 //
 // Sources (saved under data/raw/ so the build is repeatable):
 //   data/raw/nexon/<id>.json    Nexon CMS posts: Cash Shop updates (crate dates, prices, item lists) and rate posts
-//   data/raw/meso-watch-*.csv   meso.watch Cash Shop export (item icons, NX price, which crate and its rate)
+//   data/raw/meso-watch-*.csv   meso.watch Cash Shop export (NX price, which crate and its rate)
 //
 // Run:   node scripts/build-catalog.mjs            (add --refetch to download the Nexon posts again)
-import { readFile, writeFile, readdir, mkdir, access } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import { join, resolve, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { progress, logPath } from "../../../../shared/node/progress.mjs";
@@ -16,8 +16,6 @@ import { readCashCsv } from "../js/csv.js";
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const RAW = join(ROOT, "data", "raw");
 const NEXON = join(RAW, "nexon");
-const ICONS = join(ROOT, "assets", "icons");
-const CRATE_ICONS = join(ROOT, "assets", "crates");
 const UA = { "User-Agent": "Mozilla/5.0 (cash-portfolio catalog build)" };
 const POST = (id) => `https://www.nexon.com/maplestory/news/sale/${id}`;
 const GENERAL = (id) => `https://www.nexon.com/maplestory/general-post/${id}`;
@@ -36,13 +34,6 @@ const CRATES = [
   // 46331 again, as it read from Dec 2 (its Nov 18 copy stays in 46331.json)
   { id: "mfc-dec2", name: "Mystery Fashion Crate", label: "Dec 2", post: 48936, section: "Mystery Fashion Crate Update", rates: 46331, ratesCache: "46331-2026-12-02", csvIcon: "cash-05222000" },
 ];
-
-// Crate items meso.watch has no listing for yet: their game item ids; the icon is fetched as a fallback until the game client icons are used.
-const MSIO = (id) => `https://maplestory.io/api/GMS/250/item/${id}/icon`;
-const ICON_IDS = {
-  "Angora Mustang": 1041134, "Frog Claw": 1702085, "Navy Blue Au Luxe": 1051148,
-  "Pink Angel Syringe": 1702328, "Sky Blue Padded Coat": 1052143, "Snowboard Boots": 1072252,
-};
 
 const text = (h) => h.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
   .replace(/&#39;|&rsquo;|&#x27;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
@@ -108,25 +99,10 @@ function rateFacts(body) {
   return { items, price_nx: p1 ? nx(p1.split(":")[1]) : null };
 }
 
-const exists = (f) => access(f).then(() => true, () => false);
-
-async function download(url, file) {
-  if (await exists(file)) return "kept";
-  const r = await fetch(url, { headers: UA });
-  if (!r.ok) throw new Error(`${r.status}`);
-  const buf = Buffer.from(await r.arrayBuffer());
-  if (buf.length < 40 || buf[0] !== 0x89) throw new Error("not a PNG");
-  await writeFile(file, buf);
-  await new Promise((ok) => setTimeout(ok, 120));        // be polite to the image hosts
-  return "saved";
-}
-
 async function main() {
-  await mkdir(ICONS, { recursive: true });
-  await mkdir(CRATE_ICONS, { recursive: true });
   const csvFile = (await readdir(RAW)).filter((f) => /^meso-watch-cash-.*\.csv$/.test(f)).sort().pop();
   const csvRows = readCashCsv(await readFile(join(RAW, csvFile), "utf8")).rows;
-  const p = progress({ name: "Cash catalog", total: CRATES.length + csvRows.length + CRATES.length, logFile: logPath(join(ROOT, "data"), "build-catalog") });
+  const p = progress({ name: "Cash catalog", total: CRATES.length, logFile: logPath(join(ROOT, "data"), "build-catalog") });
 
   // 1. Crates from Nexon
   const crates = [];
@@ -183,13 +159,8 @@ async function main() {
       if (it.rate == null && row.rate != null) { it.rate = row.rate; it.rate_source = "meso.watch"; }
       it.name = row.item;                                   // one spelling everywhere: meso.watch's (it matches its CSV)
     }
-    let icon = null;
-    if (iconFile) {
-      try { const r = await download(row.icon_url, join(ICONS, iconFile)); icon = `assets/icons/${iconFile}`; p.step(`${row.item}: icon ${r}`); }
-      catch (e) { p.step(`${row.item}: icon failed (${e.message})`); }
-    } else p.step(`${row.item}: no icon`);
     items.push({
-      name: row.item, code: iconFile ? iconFile.replace(/^cash-/, "").replace(/\.png$/, "") : null, icon,
+      name: row.item, code: iconFile ? iconFile.replace(/^cash-/, "").replace(/\.png$/, "") : null, icon: null,
       crates: inCrates.map((c) => c.id), nx_price: row.nx_price, on_sale: row.on_sale,
     });
   }
@@ -197,24 +168,7 @@ async function main() {
   const known = new Set(items.map((i) => norm(i.name)));
   for (const c of crates) for (const it of c.items) if (!known.has(norm(it.name))) {
     known.add(norm(it.name));
-    const id = ICON_IDS[it.name];
-    let icon = null, code = null;
-    if (id) {
-      code = String(id).padStart(8, "0");
-      try { await download(MSIO(id), join(ICONS, `cash-${code}.png`)); icon = `assets/icons/cash-${code}.png`; }
-      catch (e) { p.line(`${it.name}: maplestory.io icon failed (${e.message})`); }
-    }
-    items.push({ name: it.name, code, icon, crates: crates.filter((x) => x.items.some((y) => norm(y.name) === norm(it.name))).map((x) => x.id), nx_price: null, on_sale: null });
-  }
-
-  // 3. Crate icons: Nexon's art, else meso.watch's crate icon
-  for (const c of crates) {
-    const local = join(CRATE_ICONS, `${c.id}.png`);
-    const tries = [c.icon_url, `https://meso.watch/${c.csv_icon.startsWith("cash-") ? "data/icons" : "assets/items"}/${c.csv_icon}.png`].filter(Boolean);
-    for (const u of tries) {
-      try { await download(u, local); c.icon = `assets/crates/${c.id}.png`; break; } catch { /* next */ }
-    }
-    p.step(`${c.id}: crate icon ${c.icon ? "ready" : "missing"}`);
+    items.push({ name: it.name, code: null, icon: null, crates: crates.filter((x) => x.items.some((y) => norm(y.name) === norm(it.name))).map((x) => x.id), nx_price: null, on_sale: null });
   }
 
   const catalog = {
@@ -232,7 +186,7 @@ async function main() {
   };
   await writeFile(join(ROOT, "data", "catalog.json"), JSON.stringify(catalog, null, 2) + "\n");
   if (unmatched.length) p.line(`Crate items meso.watch lists that no Nexon list names: ${unmatched.join(", ")}`);
-  await p.done(`${crates.length} crates, ${items.length} items, ${items.filter((i) => i.icon).length} icons saved locally`);
+  await p.done(`${crates.length} crates, ${items.length} items`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
