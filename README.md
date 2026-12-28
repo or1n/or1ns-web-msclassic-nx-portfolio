@@ -82,7 +82,7 @@ Wide screens: the same page at 2560 wide.
 | Layer | How |
 | --- | --- |
 | **Front end** | Plain ES modules drawn with lit-html; Trusted Types and a strict Content-Security-Policy; styling from the shared library only; pixel theme |
-| **Back end** | MSClassic hub on port 8770 (`node:http`), which owns the data and all maths; the page asks, then sorts and draws |
+| **Back end** | Local MSClassic hub (`node:http`), which owns the data and all maths; the page asks, then sorts and draws |
 | **Data** | SQLite through `node:sqlite` on the hub (WAL mode, bound parameters, declared fields only, paged and capped); your holdings in a local JSON file, written atomically |
 | **Speed** | Fingerprinted files cached for a year, ETag revalidation (304), gzip and brotli; heavy answers are memoised on the hub |
 | **Safety** | Shared server guard: security headers, cross-site write check, rate limit with timed blocks; answers only to its own page |
@@ -99,7 +99,7 @@ Wide screens: the same page at 2560 wide.
 
 Needs **Node 26** and the [web apps checkout](https://github.com/or1n/or1ns-web-apps) with its submodules.
 
-Start the hub, then open `http://127.0.0.1:8770/nx-portfolio/`:
+Start the hub, then open `http://localhost:<port>/nx-portfolio/`:
 
 ```powershell
 node msclassic/apps/hub/server.mjs

@@ -5,6 +5,7 @@
 // Served by the MSClassic hub only: http://localhost:8770/nx-portfolio/
 import { createServer } from "node:http";
 import { shield } from "../../../shared/node/guard.mjs";
+import { suitePort } from "../../../shared/node/suites.mjs";
 import { userDataDir, startMirror, storageRoutes } from "../../../shared/node/userdir.mjs";
 import { mkdir, writeFile, stat, rename } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -19,7 +20,7 @@ const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const SHARED = resolve(ROOT, "..", "..", "..", "shared");
 const DATA = resolve(ROOT, "..", "hub", "data", "cash-portfolio-market");
 const FILES = { history: join(DATA, "history.json"), portfolio: join(DATA, "portfolio.json"), settings: join(DATA, "settings.json") };
-const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || 8770;   // inside the hub: the hub's port (its guard checks the Host)
+const PORT = Number(process.env.SUITE_PORT || process.env.PORT) || suitePort("msclassic");   // inside the hub: the hub's port (its guard checks the Host)
 const HEADER = "x-cash-app";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
